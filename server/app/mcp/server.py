@@ -1,0 +1,237 @@
+"""The MCP server: the 12 tools agents use, and the one wrapper that gives each reply its notifications.
+
+Every tool is a plain function `tool(tx, agent, ...)`. The wrapper in `create_mcp` finds the key from the
+`Authorization` header, opens the transaction, records that the key was used, calls the tool, and adds
+`notifications`. Tools therefore never take a board id, never check the key, and never build notifications.
+"""
+
+import inspect
+from collections.abc import Awaitable, Callable
+from typing import Any
+from urllib.parse import urlparse
+
+from fastapi import FastAPI
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel
+from pydantic_core import to_jsonable_python
+from starlette.concurrency import run_in_threadpool
+
+from app.auth import agent_from_header
+from app.db import Tx
+from app.models import ApiKey, AppError, CardLink, CommentKind, NewAgentCard, StackItem, Status
+from app.services import cards as cards_service
+from app.services import comments as comments_service
+from app.services import keys as keys_service
+from app.services import plans as plans_service
+
+# The same text as the "Download rule-set" button in the web app.
+RULE_SET = """# Agent rules for Snooplog
+
+- Leave a Trail event for every move, comment, and branch.
+- Mark questions as blockers so humans can reply directly.
+- Record decisions with a clear one-line why.
+- Never pull Backlog → To do unless the board toggle is enabled.
+- Skip any To do card with `blocked_by_dependencies: true`; pick the next ready card instead.
+- Read `get_card` dependencies before you start: every one must be Done.
+"""
+
+
+class NewStackItem(BaseModel):
+    """One technology in a plan's stack, as an agent sends it."""
+
+    name: str
+    category: str
+    catalog_id: str | None = None
+    why: str | None = None
+
+
+TOOLS: list[Callable[..., Any]] = []
+
+
+def tool(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Mark a function as an MCP tool. `create_mcp` registers everything marked this way."""
+    TOOLS.append(fn)
+    return fn
+
+
+# ---- Plan -------------------------------------------------------------------------------------------
+
+
+@tool
+def get_rule_set(tx: Tx, agent: ApiKey) -> str:
+    """The rules every agent must follow on this board, as markdown."""
+    return RULE_SET
+
+
+@tool
+def get_plan(tx: Tx, agent: ApiKey, version: int | None = None) -> Any:
+    """The latest plan (or a given version) with its sections [{id, title, markdown}] and stack.
+    Use a section id as `plan_section_id` when creating cards."""
+    plan = plans_service.get_plan_for_agent(tx, agent.board_id, version)
+    if plan:
+        keys_service.mark_plan_seen(tx, agent.id, plan.version)
+    return plan
+
+
+@tool
+def save_plan(tx: Tx, agent: ApiKey, markdown: str, stack: list[NewStackItem], hint: str) -> Any:
+    """Save a new plan version. Every heading gets a stable section id. `hint` is a short note on what changed."""
+    items = [StackItem(**item.model_dump()) for item in stack]
+    version = plans_service.save_plan(tx, agent.board_id, agent.actor_id, markdown, hint, items)
+    keys_service.mark_plan_seen(tx, agent.id, version)  # you wrote it, so you have seen it
+    return plans_service.get_plan_for_agent(tx, agent.board_id, version)
+
+
+@tool
+def get_plan_changes(tx: Tx, agent: ApiKey, from_version: int, to_version: int) -> Any:
+    """Sections added, renamed and removed between two versions, plus the cards that point at removed sections."""
+    changes = plans_service.plan_changes_for_agent(tx, agent, from_version, to_version)
+    keys_service.mark_plan_seen(tx, agent.id, to_version)
+    return changes
+
+
+# ---- Cards ------------------------------------------------------------------------------------------
+
+
+@tool
+def create_cards(tx: Tx, agent: ApiKey, cards: list[NewAgentCard]) -> Any:
+    """Create up to 25 cards in Backlog from plan sections. Repeating a call never makes duplicates
+    (same plan_section_id + title). `module` and `labels` are names."""
+    section_ids = plans_service.latest_section_ids(tx, agent.board_id)
+    return cards_service.create_cards_for_agent(tx, agent, cards, section_ids)
+
+
+@tool
+def list_cards(tx: Tx, agent: ApiKey, status: Status | None = None, limit: int = 25) -> Any:
+    """Cards this key may see, optionally in one status. Skip cards with blocked_by_dependencies = true."""
+    return cards_service.list_cards_for_agent(tx, agent, status, limit)
+
+
+@tool
+def get_card(tx: Tx, agent: ApiKey, key: str) -> Any:
+    """One card by key (e.g. SL-3): brief, acceptance, links, dependencies with status, and the last 2 comments."""
+    return cards_service.get_card_for_agent(tx, agent, key)
+
+
+@tool
+def claim_card(tx: Tx, agent: ApiKey, key: str) -> Any:
+    """Claim a card. Fails cleanly (claimed = false) if someone else holds it or it waits on unfinished cards."""
+    return cards_service.claim_card_for_agent(tx, agent, key)
+
+
+@tool
+def set_status(tx: Tx, agent: ApiKey, key: str, status: Status, reason: str | None = None) -> Any:
+    """Move a card to a status and say why. Backlog → To do is refused unless the board allows it."""
+    return cards_service.set_status_for_agent(tx, agent, key, status, reason)
+
+
+@tool
+def update_card(
+    tx: Tx, agent: ApiKey, key: str, description: str | None = None, branch: str | None = None,
+    links: list[CardLink] | None = None,
+) -> Any:  # fmt: skip
+    """Change a card's description, branch, or links (http/https only)."""
+    return cards_service.update_card_for_agent(tx, agent, key, description, branch, links)
+
+
+# ---- Comments ---------------------------------------------------------------------------------------
+
+
+@tool
+def add_comment(
+    tx: Tx, agent: ApiKey, key: str, body: str, kind: CommentKind = "message", reason: str | None = None
+) -> Any:
+    """Comment on a card. Use kind 'blocker' for a question (it moves an In progress card to Blocked) or
+    'decision' with a one-line `reason`."""
+    card = cards_service.find_card_for_agent(tx, agent, key)
+    return comments_service.add_comment(tx, card.id, agent.actor_id, body, kind, reason)
+
+
+@tool
+def get_recent_comments(tx: Tx, agent: ApiKey, key: str, n: int = 2) -> Any:
+    """The last `n` comments on a card, oldest first. Reading them marks them as read."""
+    card = cards_service.find_card_for_agent(tx, agent, key)
+    recent = cards_service.recent_comments(tx, card.id, max(1, min(n, 50)))
+    if recent:
+        keys_service.mark_comments_read(tx, agent.id, card.id, recent[-1].id)
+    return recent
+
+
+# ---- The wrapper ------------------------------------------------------------------------------------
+
+
+def create_mcp(app: FastAPI) -> FastMCP:
+    """Build the MCP server and register every tool behind the notifications wrapper."""
+    mcp = FastMCP(
+        "Snooplog",
+        stateless_http=True,  # every request carries its own key, so no session affinity is needed
+        json_response=True,
+        streamable_http_path="/mcp",
+        # Only answer requests addressed to localhost or to our own domain, so a web page cannot reach a
+        # local server through DNS rebinding. Set ALLOWED_HOSTS to your domain when deployed.
+        transport_security=_transport_security(app),
+    )
+    for fn in TOOLS:
+        mcp.tool()(_with_notifications(app, fn))
+    return mcp
+
+
+def _transport_security(app: FastAPI) -> TransportSecuritySettings:
+    settings = app.state.settings
+    frontend_host = urlparse(settings.frontend_url).hostname
+    names = {"localhost", "127.0.0.1", "[::1]", *settings.allowed_hosts, *([frontend_host] if frontend_host else [])}
+    hosts = [h for name in sorted(names) for h in (name, f"{name}:*")]
+    origins = [f"{scheme}://{h}" for h in hosts for scheme in ("http", "https")]
+    return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
+
+
+def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., Awaitable[dict[str, Any]]]:
+    """Wrap a tool so its reply is `{ data, notifications? }`.
+
+    This is the only place notifications are built. It also authenticates the key and records `last_used_at`.
+    """
+
+    async def call(**arguments: Any) -> dict[str, Any]:
+        context: Context[Any, Any, Any] = arguments.pop("context")
+        request = context.request_context.request
+        authorization = request.headers.get("authorization") if request else None
+        ip = request.client.host if request and request.client else "unknown"
+        limiter = app.state.limiter
+
+        def run() -> tuple[Any, Any]:
+            if limiter.count(f"keyfail:{ip}", 60) >= 10:
+                raise AppError("rate_limited", "Too many failed attempts. Try again in a minute.", 429)
+            with app.state.db.transaction() as tx:
+                try:
+                    agent = agent_from_header(tx, authorization)
+                except AppError as error:
+                    if error.status == 401:
+                        limiter.hit(f"keyfail:{ip}", 60)  # wrong, revoked or missing key
+                    raise
+                board = tx.one("SELECT archived_at FROM boards WHERE id = :b", b=agent.board_id)
+                if board is not None and board["archived_at"] is not None:
+                    raise AppError(
+                        "board_archived", "This board is archived. A person must restore it before agents use it.", 403
+                    )
+                keys_service.touch_key(tx, agent.id)
+                data = fn(tx, agent, **arguments)
+                # After the tool ran, so comments it just read are not announced again.
+                return data, keys_service.notifications_for(tx, agent)
+
+        # Off the event loop: the database lock can be held by a request that needs the loop to finish.
+        data, notifications = await run_in_threadpool(run)
+        reply: dict[str, Any] = {"data": to_jsonable_python(data, by_alias=True)}
+        if notifications:  # left out when there is nothing to say
+            reply["notifications"] = to_jsonable_python(notifications, by_alias=True)
+        return reply
+
+    # FastMCP builds the tool's input schema from this signature: hide `tx` and `agent` from agents,
+    # and ask FastMCP to hand us its request context instead.
+    visible = list(inspect.signature(fn).parameters.values())[2:]
+    context_param = inspect.Parameter("context", inspect.Parameter.KEYWORD_ONLY, annotation=Context)
+    call.__signature__ = inspect.Signature([*visible, context_param])  # type: ignore[attr-defined]
+    call.__annotations__ = {"context": Context}  # FastMCP finds the context parameter through these
+    call.__name__ = fn.__name__
+    call.__doc__ = fn.__doc__
+    return call
