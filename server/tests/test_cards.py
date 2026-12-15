@@ -31,6 +31,7 @@ def test_second_claim_on_same_card_fails(db: Database, world: World, make_key: M
     _, first = make_key("First")
     _, second = make_key("Second")
     with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
         cards.claim_card_for_agent(tx, first, "SM-1")
 
     with db.transaction() as tx:
@@ -43,6 +44,8 @@ def test_second_claim_on_same_card_fails(db: Database, world: World, make_key: M
 def test_two_concurrent_claims_one_wins(db: Database, world: World, make_key: MakeKey) -> None:
     _, first = make_key("First")
     _, second = make_key("Second")
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
 
     def claim(key: ApiKey) -> bool:
         with db.transaction() as tx:
@@ -59,6 +62,7 @@ def test_claim_is_refused_while_a_dependency_is_not_done(db: Database, world: Wo
     first, second = world.card_ids
     with db.transaction() as tx:
         cards.add_dependency(tx, second, first, world.actor_id)
+        cards.move_card(tx, second, "in_progress", world.actor_id)
 
     with db.transaction() as tx:
         result = cards.claim_card_for_agent(tx, agent, "SM-2")
@@ -343,6 +347,13 @@ async def test_rest_requires_a_session(app: FastAPI, world: World) -> None:
     assert response.json()["code"] == "unauthorized"
 
 
+async def test_rest_deletes_a_todo_card(client: httpx.AsyncClient, world: World) -> None:
+    response = await client.delete(f"/api/cards/{world.card_ids[1]}")
+    assert response.status_code == 204
+    missing = await client.get(f"/api/cards/{world.card_ids[1]}")
+    assert missing.status_code == 404
+
+
 async def test_rest_validation_errors_use_code_and_message(client: httpx.AsyncClient, world: World) -> None:
     response = await client.post(f"/api/cards/{world.card_ids[0]}/move", json={"index": 1})
 
@@ -364,3 +375,63 @@ async def test_an_event_is_published_to_the_stream_only_after_the_commit(db: Dat
     events.unsubscribe(world.board_id, queue)
 
     assert event.type == "card_moved"
+
+
+def test_claim_is_refused_when_the_card_is_not_in_progress(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        result = cards.claim_card_for_agent(tx, agent, "SM-1")
+    assert result.claimed is False
+    assert "not In progress" in result.message
+
+
+def test_agent_can_delete_a_backlog_card(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "backlog", world.actor_id)
+        deleted = cards.delete_card_for_agent(tx, agent, "SM-1")
+    assert deleted.deleted is True
+    assert deleted.key == "SM-1"
+    with db.transaction() as tx, pytest.raises(AppError) as error:
+        cards.get_card(tx, world.card_ids[0])
+    assert error.value.status == 404
+    assert "card_deleted" in event_types(db, world.board_id)
+
+
+def test_agent_cannot_delete_an_in_progress_card(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        with pytest.raises(AppError) as error:
+            cards.delete_card_for_agent(tx, agent, "SM-1")
+    assert error.value.code == "locked_delete"
+
+
+def test_invalid_branch_name_is_refused(db: Database, world: World) -> None:
+    with db.transaction() as tx, pytest.raises(AppError) as error:
+        cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(branch="not a branch"))
+    assert error.value.code == "invalid_branch"
+
+
+def test_valid_branch_is_stored_without_a_git_remote(db: Database, world: World) -> None:
+    with db.transaction() as tx:
+        card = cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(branch="feat/sl-38-branch-link"))
+    assert card.branch == "feat/sl-38-branch-link"
+    assert "branch_pushed" in event_types(db, world.board_id)
+
+
+def test_unknown_remote_branch_is_refused(db: Database, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import git_branch
+
+    def fake_remote(_remote: str, _name: str) -> None:
+        raise AppError("unknown_branch", "missing", 400)
+
+    monkeypatch.setattr(git_branch, "verify_branch_on_remote", fake_remote)
+    monkeypatch.setattr("app.services.cards.verify_branch_on_remote", fake_remote)
+    with db.transaction() as tx:
+        boards.update_board(
+            tx, world.board_id, world.user_id, world.actor_id, BoardPatch(git_remote="https://example.com/repo.git")
+        )
+        with pytest.raises(AppError) as error:
+            cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(branch="feat/does-not-exist"))
+    assert error.value.code == "unknown_branch"

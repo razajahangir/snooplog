@@ -69,6 +69,11 @@ def update_board(tx: Tx, board_id: str, user_id: str, actor_id: str, patch: Boar
     for field, value in changes.items():
         if field == "allow_backlog_to_todo":
             value = int(value)
+        if field == "git_remote" and value and not (
+            value.startswith("https://") or value.startswith("http://")
+            or value.startswith("git@") or value.startswith("ssh://")
+        ):
+            raise AppError("invalid_remote", "Git remote must be an https, ssh, or git@ URL.", 400)
         tx.run(f"UPDATE boards SET {field} = :value WHERE id = :id", value=value, id=board_id)  # field names are ours
     if patch.labels is not None:
         _replace_labels(tx, board_id, patch.labels)
@@ -136,7 +141,8 @@ def _to_board(tx: Tx, row: Row) -> Board:
     return Board(
         id=row["id"], name=row["name"], key_prefix=row["key_prefix"], background=row["background"],
         theme_id=row["theme_id"], background_image=row["background_image"],
-        allow_backlog_to_todo=bool(row["allow_backlog_to_todo"]), labels=[row_to_label(r) for r in labels],
+        allow_backlog_to_todo=bool(row["allow_backlog_to_todo"]), git_remote=row["git_remote"],
+        labels=[row_to_label(r) for r in labels],
         owner_id=row["owner_id"], next_card_number=row["next_card_number"], created_at=row["created_at"],
         archived_at=row["archived_at"],
     )  # fmt: skip

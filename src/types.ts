@@ -29,6 +29,7 @@ export type EventType =
   | 'card_updated'
   | 'blocker_resolved'
   | 'board_updated'
+  | 'card_deleted'
 
 /** A person who signs in. Human actors point at one; agents do not. */
 export type User = {
@@ -160,6 +161,7 @@ export type Board = {
   /** Background image for paper themes. Null when unset. */
   backgroundImage: string | null
   allowBacklogToTodo: boolean
+  gitRemote: string | null
   labels: Label[]
   ownerId: string
   /** The number the next card gets (SL-15). Never reused. */

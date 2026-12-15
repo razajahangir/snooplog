@@ -38,7 +38,13 @@ function Boot() {
         </div>
       </main>
     )
-  if (ready && !user) return <SignIn />
+  if (!ready)
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas">
+        <div className="skel h-8 w-40" />
+      </main>
+    )
+  if (!user) return <SignIn />
   return (
     <Routes>
       <Route path="/" element={<Layout />}>

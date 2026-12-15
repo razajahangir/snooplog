@@ -28,3 +28,7 @@ export function moveCard(id: string, laneId: LaneId, index: number, reason: stri
 export function claimCard(id: string, actorId: string | null) {
   return api.post<Card>(`/cards/${id}/claim`, { actorId })
 }
+
+export function deleteCard(id: string) {
+  return api.delete(`/cards/${id}`)
+}

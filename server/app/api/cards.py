@@ -40,6 +40,13 @@ def move_card(card_id: str, body: MoveCard, user: CurrentUser, actor: CurrentAct
     return cards.move_card(tx, card_id, body.lane_id, actor.id, body.index, body.reason)
 
 
+@router.delete("/cards/{card_id}", status_code=204)
+def delete_card(card_id: str, user: CurrentUser, actor: CurrentActor, tx: Transaction) -> None:
+    """Delete a Backlog or To do card. Other lanes are refused."""
+    cards.require_owned_card(tx, card_id, user.id)
+    cards.delete_card(tx, card_id, actor.id)
+
+
 @router.post("/cards/{card_id}/claim")
 def claim_card(card_id: str, body: ClaimCard, user: CurrentUser, actor: CurrentActor, tx: Transaction) -> Card:
     """Claim a card (for the signed-in person), or release it when `actorId` is null."""

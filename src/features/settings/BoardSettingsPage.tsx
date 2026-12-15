@@ -296,6 +296,32 @@ export function BoardSettingsPage() {
         </form>
       </section>
 
+      <section className="rounded-[16px] border border-line bg-surface px-5 py-4">
+        <p className="text-[13px] font-medium text-foreground">Git remote</p>
+        <p className="mt-0.5 text-[12px] text-muted">
+          Used to check that a card&apos;s branch exists before it is stored. Leave empty to only check the name format.
+        </p>
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const value = new FormData(e.currentTarget).get('gitRemote')
+            const gitRemote = typeof value === 'string' && value.trim() ? value.trim() : null
+            void patchBoard(boardId, { gitRemote })
+          }}
+        >
+          <input
+            name="gitRemote"
+            defaultValue={board?.gitRemote ?? ''}
+            placeholder="https://github.com/you/repo.git"
+            className="field flex-1"
+          />
+          <button type="submit" className="rounded-[12px] bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-fg hover:opacity-90">
+            Save
+          </button>
+        </form>
+      </section>
+
       <section className="flex items-center justify-between gap-4 rounded-[16px] border border-line bg-surface px-5 py-4">
         <div>
           <p className="text-[13px] font-medium text-foreground">

@@ -8,6 +8,7 @@ import json
 
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
+from app.git_branch import check_branch_name, verify_branch_on_remote
 from app.models import (
     AcceptanceItem,
     AgentCard,
@@ -21,6 +22,7 @@ from app.models import (
     ClaimResult,
     Comment,
     CreatedCard,
+    DeleteResult,
     Dependency,
     DependencyInfo,
     Label,
@@ -34,6 +36,7 @@ LANE_NAMES = {
     "blocked": "Blocked", "review": "Review", "done": "Done",
 }  # fmt: skip
 MAX_CARDS_PER_CALL = 25
+DELETABLE_LANES = ("backlog", "todo")
 
 # A key sees a card when it has all labels, or shares at least one label with the card.
 IN_KEY_SCOPE = """(:all_labels = 1 OR EXISTS (
@@ -117,6 +120,12 @@ def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
         _replace_acceptance(tx, card_id, patch.acceptance)
     if patch.links is not None:
         _replace_links(tx, card_id, patch.links)
+    if "branch" in sent and sent["branch"]:
+        check_branch_name(sent["branch"])
+        board = tx.one("SELECT git_remote FROM boards WHERE id = :b", b=card.board_id)
+        remote = board["git_remote"] if board else None
+        if remote:
+            verify_branch_on_remote(remote, sent["branch"])
     for field in ("title", "description", "module_id", "branch"):
         if field in sent:
             tx.run(f"UPDATE cards SET {field} = :value WHERE id = :id", value=sent[field], id=card_id)  # field is ours
@@ -303,8 +312,14 @@ def find_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> Card:
 
 
 def claim_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> ClaimResult:
-    """Claim a card for this key. Refuses cleanly (no error) when it is taken or waiting on other cards."""
+    """Claim a card for this key. Only In progress cards; refuses when taken or waiting on other cards."""
     card = find_card_for_agent(tx, key, card_key)
+    if card.lane_id != "in_progress":
+        return ClaimResult(
+            claimed=False,
+            message=f"{card.key} is in {LANE_NAMES[card.lane_id]}, not In progress.",
+            card=card,
+        )
     if card.claimed_by not in (None, key.actor_id):
         return ClaimResult(claimed=False, message=f"{card.key} is already claimed by someone else.", card=card)
     if _is_blocked(tx, card.id):
@@ -339,6 +354,30 @@ def update_card_for_agent(
         if value is not None
     }
     return update_card(tx, card.id, key.actor_id, CardPatch(**sent))
+
+
+def delete_card(tx: Tx, card_id: str, actor_id: str) -> Card:
+    """Remove a Backlog or To do card. Children cascade; the trail keeps the event."""
+    card = get_card(tx, card_id)
+    _require_deletable(card)
+    tx.run("DELETE FROM cards WHERE id = :id", id=card_id)
+    record_event(tx, card.board_id, actor_id, "card_deleted", f"deleted {card.key}", card_id=card_id)
+    return card
+
+
+def delete_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> DeleteResult:
+    card = find_card_for_agent(tx, key, card_key)
+    delete_card(tx, card.id, key.actor_id)
+    return DeleteResult(deleted=True, key=card.key)
+
+
+def _require_deletable(card: Card) -> None:
+    if card.lane_id not in DELETABLE_LANES:
+        raise AppError(
+            "locked_delete",
+            f"Only Backlog and To do cards can be deleted. {card.key} is in {LANE_NAMES[card.lane_id]}.",
+            409,
+        )
 
 
 def create_cards_for_agent(

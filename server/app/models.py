@@ -69,6 +69,7 @@ class Board(Api):
     theme_id: str
     background_image: str | None
     allow_backlog_to_todo: bool
+    git_remote: str | None = None
     labels: list[Label]
     owner_id: str
     next_card_number: int
@@ -220,6 +221,7 @@ class BoardPatch(Api):
     theme_id: str | None = None
     background_image: str | None = None
     allow_backlog_to_todo: bool | None = None
+    git_remote: str | None = None
     labels: list[Label] | None = None  # the full list: missing labels are deleted everywhere
 
 
@@ -331,6 +333,11 @@ class ClaimResult(Api):
     claimed: bool
     message: str
     card: Card | None
+
+
+class DeleteResult(Api):
+    deleted: bool
+    key: str
 
 
 class PlanSection(Api):

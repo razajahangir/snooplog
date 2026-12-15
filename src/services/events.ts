@@ -13,7 +13,7 @@ export function subscribeEvents(boardId: string, onEvent: (e: TrailEvent) => voi
   const types = [
     'card_created', 'card_updated', 'card_moved', 'claimed', 'unclaimed', 'comment', 'blocker', 'blocker_resolved',
     'decision', 'plan_version', 'locked_move', 'branch_pushed', 'board_updated', 'key_created', 'key_revoked',
-    'connection_tested',
+    'connection_tested', 'card_deleted',
   ]
   for (const t of types) source.addEventListener(t, handle as EventListener)
   source.onmessage = handle

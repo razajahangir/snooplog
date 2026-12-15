@@ -34,6 +34,8 @@ RULE_SET = """# Agent rules for Snooplog
 - Never pull Backlog → To do unless the board toggle is enabled.
 - Skip any To do card with `blocked_by_dependencies: true`; pick the next ready card instead.
 - Read `get_card` dependencies before you start: every one must be Done.
+- Only claim In progress cards; move the card first.
+- Only delete Backlog or To do cards.
 """
 
 
@@ -116,7 +118,7 @@ def get_card(tx: Tx, agent: ApiKey, key: str) -> Any:
 
 @tool
 def claim_card(tx: Tx, agent: ApiKey, key: str) -> Any:
-    """Claim a card. Fails cleanly (claimed = false) if someone else holds it or it waits on unfinished cards."""
+    """Claim a card. Only In progress. claimed=false if the card is in another lane, held, or waiting."""
     return cards_service.claim_card_for_agent(tx, agent, key)
 
 
@@ -131,8 +133,14 @@ def update_card(
     tx: Tx, agent: ApiKey, key: str, description: str | None = None, branch: str | None = None,
     links: list[CardLink] | None = None,
 ) -> Any:  # fmt: skip
-    """Change a card's description, branch, or links (http/https only)."""
+    """Change description, branch, or links (http/https). Branch must be a git ref; a board git remote is checked."""
     return cards_service.update_card_for_agent(tx, agent, key, description, branch, links)
+
+
+@tool
+def delete_card(tx: Tx, agent: ApiKey, key: str) -> Any:
+    """Delete a Backlog or To do card by key (e.g. SL-3). Other lanes are refused. Repeat is not_found."""
+    return cards_service.delete_card_for_agent(tx, agent, key)
 
 
 # ---- Comments ---------------------------------------------------------------------------------------

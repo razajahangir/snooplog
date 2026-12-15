@@ -285,7 +285,7 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
             onClick={() => {
               const blob = new Blob(
                 [
-                  `# Agent rules for ${brand.name}\n\n- Leave a Trail event for every move, comment, and branch.\n- Mark questions as blockers so humans can reply directly.\n- Record decisions with a clear one-line why.\n- Never pull Backlog → To do unless the board toggle is enabled.\n- Skip any To do card with \`blocked_by_dependencies: true\`; pick the next ready card instead.\n- Read \`get_card\` dependencies before you start: every one must be Done.\n`,
+                  `# Agent rules for ${brand.name}\n\n- Leave a Trail event for every move, comment, and branch.\n- Mark questions as blockers so humans can reply directly.\n- Record decisions with a clear one-line why.\n- Never pull Backlog → To do unless the board toggle is enabled.\n- Skip any To do card with \`blocked_by_dependencies: true\`; pick the next ready card instead.\n- Read \`get_card\` dependencies before you start: every one must be Done.\n- Only claim In progress cards; move the card first.\n- Only delete Backlog or To do cards.\n`,
                 ],
                 { type: 'text/markdown' },
               )

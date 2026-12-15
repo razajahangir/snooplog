@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { addComment, listBoardComments, resolveComment } from '../services/comments'
 import { listEvents, subscribeEvents } from '../services/events'
 import { archiveBoard as archiveBoardRequest, createBoard, deleteBoard as deleteBoardRequest, listBoards, updateBoard } from '../services/boards'
-import { claimCard as claimCardApi, createCard, listCards, moveCard as moveCardApi, updateCard } from '../services/cards'
+import { claimCard as claimCardApi, createCard, deleteCard as deleteCardRequest, listCards, moveCard as moveCardApi, updateCard } from '../services/cards'
 import { createKey, listKeys, revokeKey, setKeyLabels, testKey } from '../services/keys'
 import { getMe, listUsers, signInWithGoogle, signOutRequest } from '../services/users'
 import { createModule, listModules } from '../services/modules'
@@ -60,6 +60,7 @@ type AppState = {
   patchCard: (id: string, patch: Partial<Card>) => Promise<void>
   moveCard: (id: string, laneId: LaneId, index: number, reason?: string | null) => Promise<void>
   claimCard: (id: string, actorId: string | null) => Promise<void>
+  removeCard: (id: string) => Promise<void>
   toggleLabel: (id: string, label: Label) => Promise<void>
   addModule: (boardId: string, name: string, color?: ModuleColor) => Promise<Module | null>
   setCardModule: (cardId: string, moduleId: string | null) => Promise<void>
@@ -365,6 +366,18 @@ export const useApp = create<AppState>((set, get) => {
       const card = await claimCardApi(id, actorId)
       set({ cards: swapById(get().cards, card) })
       refreshBoard(card.boardId)
+    },
+
+    removeCard: async (id) => {
+      const existing = get().cards.find((c) => c.id === id)
+      await deleteCardRequest(id)
+      if (!existing) return
+      set({
+        cards: get().cards.filter((c) => c.id !== id),
+        comments: get().comments.filter((c) => c.cardId !== id),
+        dependencies: get().dependencies.filter((d) => d.cardId !== id && d.dependsOnCardId !== id),
+      })
+      refreshBoard(existing.boardId)
     },
 
     postComment: async (cardId, body, kind, reason = null) => {

@@ -1,4 +1,4 @@
-import { Check, Copy, GitBranch, Send, X } from 'lucide-react'
+import { Check, Copy, GitBranch, Send, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { prettyKey } from '../../lib/format'
@@ -36,6 +36,7 @@ export function CardDrawer({
   const patch = useApp((s) => s.patchCard)
   const moveCard = useApp((s) => s.moveCard)
   const claimCard = useApp((s) => s.claimCard)
+  const removeCard = useApp((s) => s.removeCard)
   const toggleLabel = useApp((s) => s.toggleLabel)
   const boardLabels = useApp((s) => s.boards.find((b) => b.id === card?.boardId)?.labels ?? NO_LABELS)
   const toast = useApp((s) => s.toast)
@@ -115,6 +116,19 @@ export function CardDrawer({
                   className="mt-0.5 w-full bg-transparent font-serif text-[20px] leading-tight font-medium text-foreground outline-none"
                 />
               </div>
+              {(card.laneId === 'backlog' || card.laneId === 'todo') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(`Delete ${prettyKey(card.key)}? This cannot be undone.`)) return
+                    void removeCard(card.id).then(close)
+                  }}
+                  className="rounded-[10px] p-1.5 text-muted hover:bg-hover hover:text-danger"
+                  aria-label="Delete card"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={close}

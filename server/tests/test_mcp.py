@@ -45,14 +45,14 @@ async def call(session: ClientSession, tool: str, **arguments: Any) -> dict[str,
     return reply
 
 
-async def test_server_offers_the_twelve_tools(running_app: FastAPI, world: World, make_key: MakeKey) -> None:
+async def test_server_offers_the_thirteen_tools(running_app: FastAPI, world: World, make_key: MakeKey) -> None:
     raw, _ = make_key()
 
     async with connect(running_app, raw) as session:
         tools = await session.list_tools()
 
     expected = """get_rule_set get_plan save_plan get_plan_changes create_cards list_cards get_card
-                  claim_card set_status update_card add_comment get_recent_comments"""
+                  claim_card set_status update_card delete_card add_comment get_recent_comments"""
     assert sorted(t.name for t in tools.tools) == sorted(expected.split())
 
 
@@ -77,8 +77,8 @@ async def test_agent_round_trip_from_plan_to_blocked_card(
             "data"
         ]
         key = created[0]["card"]["key"]
-        await call(session, "claim_card", key=key)
         await call(session, "set_status", key=key, status="in_progress", reason="Starting")
+        await call(session, "claim_card", key=key)
 
         await call(session, "add_comment", key=key, body="Which provider?", kind="blocker")
 
@@ -137,6 +137,7 @@ async def test_a_new_comment_on_the_claimed_card_is_announced_once(
     raw, _ = make_key()
     async with connect(running_app, raw) as session:
         await call(session, "get_plan")
+        await call(session, "set_status", key="SM-1", status="in_progress", reason="Start")
         await call(session, "claim_card", key="SM-1")
         with db.transaction() as tx:
             comments.add_comment(tx, world.card_ids[0], world.actor_id, "Use SQLite.", "message", None)
@@ -154,6 +155,7 @@ async def test_an_agents_own_comments_are_not_announced_back_to_it(
     raw, _ = make_key()
     async with connect(running_app, raw) as session:
         await call(session, "get_plan")
+        await call(session, "set_status", key="SM-1", status="in_progress", reason="Start")
         await call(session, "claim_card", key="SM-1")
 
         reply = await call(session, "add_comment", key="SM-1", body="Working on it")
@@ -206,3 +208,34 @@ async def test_the_raw_key_is_never_stored(db: Database, world: World, make_key:
     assert raw not in row["key_hash"]
     assert row["last4"] == raw[-4:]
     assert raw.startswith("sl_live_") and len(raw) == len("sl_live_") + 32
+
+
+async def test_claim_card_refuses_backlog(running_app: FastAPI, world: World, make_key: MakeKey) -> None:
+    raw, _ = make_key()
+    async with connect(running_app, raw) as session:
+        plan = (await call(session, "get_plan"))["data"]
+        section_id = plan["sections"][0]["id"]
+        created = (await call(session, "create_cards", cards=[{"plan_section_id": section_id, "title": "Claim me"}]))[
+            "data"
+        ]
+        key = created[0]["card"]["key"]
+        refused = await call(session, "claim_card", key=key)
+        await call(session, "set_status", key=key, status="in_progress", reason="Start")
+        claimed = await call(session, "claim_card", key=key)
+    assert refused["data"]["claimed"] is False
+    assert claimed["data"]["claimed"] is True
+
+
+async def test_delete_card_removes_a_backlog_card(running_app: FastAPI, world: World, make_key: MakeKey) -> None:
+    raw, _ = make_key()
+    async with connect(running_app, raw) as session:
+        plan = (await call(session, "get_plan"))["data"]
+        section_id = plan["sections"][0]["id"]
+        created = (await call(session, "create_cards", cards=[{"plan_section_id": section_id, "title": "Throw away"}]))[
+            "data"
+        ]
+        key = created[0]["card"]["key"]
+        deleted = await call(session, "delete_card", key=key)
+        missing = await session.call_tool("get_card", {"key": key})
+    assert deleted["data"]["deleted"] is True
+    assert missing.isError is True

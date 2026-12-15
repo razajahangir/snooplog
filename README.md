@@ -61,7 +61,8 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 | `get_rule_set` | Read the working rules for this board |
 | `get_plan`, `save_plan`, `get_plan_changes` | Read, save and compare versions of the plan |
 | `create_cards`, `list_cards`, `get_card` | Add cards, list them, read one with its dependencies |
-| `claim_card`, `set_status`, `update_card` | Take a card and move it along the board |
+| `claim_card`, `set_status`, `update_card` | Take an In progress card and move it along the board |
+| `delete_card` | Remove a Backlog or To do card |
 | `add_comment`, `get_recent_comments` | Ask questions, post decisions, read your replies |
 
 ## Under the hood

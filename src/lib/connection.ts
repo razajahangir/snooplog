@@ -16,7 +16,7 @@ export function connectedAgents(keys: ApiKey[], actors: Actor[], boardId?: strin
 }
 
 export function connectionLabel(agents: Actor[]): string {
-  if (agents.length === 0) return 'No agent connected'
+  if (agents.length === 0) return 'No key used in the last 5 minutes'
   if (agents.length === 1) return `${agents[0].name} connected`
   return `${agents.length} agents connected`
 }
