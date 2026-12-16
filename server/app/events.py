@@ -12,6 +12,7 @@ from app.models import TrailEvent
 
 # board id -> one (event loop, queue) per open SSE connection. Single process only.
 _subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[TrailEvent]]]] = {}
+MAX_STREAMS_PER_BOARD = 25
 
 
 def record_event(
@@ -50,6 +51,15 @@ def publish(event: TrailEvent) -> None:
 
 def subscribe(board_id: str) -> asyncio.Queue[TrailEvent]:
     """Start listening to a board. Call `unsubscribe` with the same queue when the client leaves."""
+    from app.models import AppError
+
+    open_count = len(_subscribers.get(board_id, []))
+    if open_count >= MAX_STREAMS_PER_BOARD:
+        raise AppError(
+            "too_many_streams",
+            f"At most {MAX_STREAMS_PER_BOARD} live streams are allowed per board.",
+            429,
+        )
     queue: asyncio.Queue[TrailEvent] = asyncio.Queue()
     _subscribers.setdefault(board_id, []).append((asyncio.get_running_loop(), queue))
     return queue

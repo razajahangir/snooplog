@@ -155,7 +155,7 @@ export function LiveEditor({
   return (
     <div className="live-md">
       <div
-        className="no-scrollbar z-10 flex items-center gap-1 overflow-x-auto rounded-t-[15px] border-b border-line bg-panel px-2 py-1.5 md:sticky md:top-[52px]"
+        className="no-scrollbar z-10 flex items-center gap-1 overflow-x-auto rounded-t-[15px] border-b border-line bg-surface/95 px-2 py-1.5 backdrop-blur-md md:sticky md:top-0"
         role="toolbar"
         aria-label="Formatting"
       >
@@ -169,7 +169,7 @@ export function LiveEditor({
                 aria-label={label}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => viewRef.current && run(viewRef.current)}
-                className="grid h-8 w-8 place-items-center rounded-[8px] text-muted hover:bg-hover hover:text-foreground"
+                className="grid h-11 w-11 place-items-center rounded-[8px] text-muted hover:bg-hover hover:text-foreground md:h-8 md:w-8"
               >
                 <Icon className="h-4 w-4" />
               </button>

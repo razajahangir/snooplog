@@ -7,7 +7,7 @@ export function NotFound({ what = 'page' }: { what?: string }) {
       title={`We couldn't find that ${what}`}
       body="The link may be old, or the board was removed."
       action={
-        <Link to="/" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90">
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90">
           Back to boards
         </Link>
       }

@@ -91,7 +91,7 @@ export function PlanPage() {
 
   const rail = (
     <aside
-      className={`order-first min-w-0 lg:sticky lg:top-[74px] lg:order-last lg:self-start ${isEditing ? 'pointer-events-none opacity-60' : ''}`}
+      className={`order-first min-w-0 lg:sticky lg:top-0 lg:order-last lg:self-start ${isEditing ? 'pointer-events-none opacity-60' : ''}`}
       aria-label="Plan versions"
     >
       <div className="rounded-[16px] border border-line bg-surface p-2">
@@ -101,7 +101,7 @@ export function PlanPage() {
             <button
               type="button"
               onClick={() => setSpotlight(null)}
-              className="text-[12px] text-muted hover:text-foreground"
+              className="inline-flex min-h-11 items-center text-[13px] text-muted hover:text-foreground md:min-h-0 md:text-[12px]"
             >
               Show all
             </button>
@@ -122,7 +122,7 @@ export function PlanPage() {
                     setSpotlight(on ? null : v.version)
                     if (!on && asOf !== null && asOf < v.version) setAsOf(null)
                   }}
-                  className={`flex w-[200px] items-start gap-2.5 rounded-[10px] border border-l-[4px] px-2.5 py-2 text-left transition-colors lg:w-full ${
+                  className={`flex min-h-11 w-[200px] items-start gap-2.5 rounded-[10px] border border-l-[4px] px-2.5 py-2.5 text-left transition-colors lg:w-full md:min-h-0 md:py-2 ${
                     on ? 'border-foreground bg-hover' : 'border-transparent hover:bg-hover'
                   }`}
                   style={{ borderLeftColor: c.bar }}
@@ -156,8 +156,8 @@ export function PlanPage() {
   )
 
   const editFooter = (
-    <div className="flex flex-wrap items-end gap-3 rounded-b-[15px] border-t border-line bg-panel px-4 py-3 sm:px-5">
-      <label className="min-w-[220px] flex-1">
+    <div className="flex flex-col items-stretch gap-3 rounded-b-[15px] border-t border-line bg-panel px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end sm:px-5">
+      <label className="min-w-0 flex-1 sm:min-w-[220px]">
         <span className="mb-1.5 block text-[12px] font-medium text-muted">{first ? 'Label' : 'What changed?'}</span>
         <input
           value={hint}
@@ -172,7 +172,7 @@ export function PlanPage() {
           <button
             type="button"
             onClick={close}
-            className="h-9 rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover"
+            className="h-11 flex-1 rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover sm:flex-none md:h-9"
           >
             Cancel
           </button>
@@ -181,7 +181,7 @@ export function PlanPage() {
           type="button"
           disabled={!canSave}
           onClick={() => void save()}
-          className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-60"
+          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-60 sm:flex-none md:h-9"
         >
           Save as <VersionChip version={nextVersion} className="bg-surface" />
         </button>
@@ -226,8 +226,8 @@ export function PlanPage() {
       <div className={first ? 'mt-4' : 'mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_280px]'}>
         <div className="min-w-0">
           {!isEditing && (
-            <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label className="flex items-center gap-2 text-[13px] text-muted">
+            <div className="mb-2.5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
+              <label className="flex min-w-0 flex-col gap-1.5 text-[13px] text-muted sm:flex-row sm:items-center sm:gap-2">
                 Show plan as of
                 <select
                   value={asOf ?? ''}
@@ -249,7 +249,7 @@ export function PlanPage() {
                     ))}
                 </select>
               </label>
-              <label className="ml-auto flex items-center gap-2 text-[13px] text-muted">
+              <label className="flex items-center justify-between gap-2 text-[13px] text-muted sm:ml-auto">
                 Colour by version
                 <Switch checked={highlight} onChange={setHighlight} label="Colour by version" />
               </label>
@@ -313,7 +313,7 @@ export function PlanPage() {
                       <button
                         type="button"
                         onClick={startEdit}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-dashed border-line px-2.5 text-[12px] text-muted hover:bg-hover"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-line px-3 text-[13px] text-muted hover:bg-hover md:min-h-0 md:h-7 md:px-2.5 md:text-[12px]"
                       >
                         <Plus className="h-3 w-3" /> Add the stack this plan builds on
                       </button>
@@ -327,7 +327,7 @@ export function PlanPage() {
                       onClick={startEdit}
                       aria-label="Edit plan"
                       title="Edit plan"
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted hover:bg-hover hover:text-foreground"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted hover:bg-hover hover:text-foreground md:h-9 md:w-9"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>

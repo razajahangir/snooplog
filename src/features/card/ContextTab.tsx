@@ -12,7 +12,7 @@ const NONE_MODULES: Module[] = []
 
 export function ContextTab({ card }: { card: Card }) {
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-8">
       <ModuleField card={card} />
       <DependsField card={card} />
       <LinksField card={card} />
@@ -47,7 +47,7 @@ function ModuleField({ card }: { card: Card }) {
 
   return (
     <div>
-      <span className="mb-1.5 block text-[12px] font-medium text-muted">Module</span>
+      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">Module</span>
       <button
         ref={anchor}
         type="button"
@@ -125,7 +125,7 @@ function ModuleField({ card }: { card: Card }) {
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] font-medium text-brand hover:bg-hover"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] font-medium text-brand hover:bg-hover md:h-9 md:min-h-0"
             >
               <Plus className="h-3.5 w-3.5" /> Create module
             </button>
@@ -151,7 +151,7 @@ function ModuleOption({
       role="option"
       aria-selected={selected}
       onClick={onPick}
-      className="flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-foreground hover:bg-hover"
+      className="flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-foreground hover:bg-hover md:h-9 md:min-h-0"
     >
       {children}
       {selected && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-brand" />}
@@ -201,26 +201,28 @@ function DependsField({ card }: { card: Card }) {
 
   return (
     <div>
-      <span className="mb-1.5 block text-[12px] font-medium text-muted">Depends on</span>
+      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">Depends on</span>
       {chosen.length === 0 ? (
-        <p className="mb-2 text-[13px] text-subtle">Nothing. Can start any time.</p>
+        <p className="mb-3 text-[13px] leading-relaxed text-subtle">Nothing. Can start any time.</p>
       ) : (
-        <ul className="mb-2.5 flex flex-wrap gap-1.5">
+        <ul className="mb-3 flex flex-col gap-2">
           {chosen.map((c) => (
             <li
               key={c.id}
-              className="inline-flex h-8 max-w-full items-center rounded-full border border-line bg-surface pr-1 pl-1 text-[12px] hover:bg-hover"
+              className="flex min-w-0 items-center gap-1 rounded-[12px] border border-line bg-panel pr-1 pl-1 text-[13px]"
             >
               <button
                 type="button"
                 onClick={() => openCard(c.id)}
                 title={`Open ${prettyKey(c.key)} · ${LANES.find((l) => l.id === c.laneId)?.name}`}
-                className="inline-flex min-w-0 items-center gap-1.5 rounded-full pr-1 pl-2"
+                className="inline-flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2.5 py-2.5 text-left hover:bg-hover"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--lane-${c.laneId})` }} />
                 <span className="shrink-0 font-mono text-[11px] text-subtle">{prettyKey(c.key)}</span>
-                <span className="max-w-[170px] truncate text-foreground">{c.title}</span>
-                <span className="sr-only">{LANES.find((l) => l.id === c.laneId)?.name}</span>
+                <span className="min-w-0 flex-1 truncate text-foreground">{c.title}</span>
+                <span className="hidden shrink-0 text-[11px] text-subtle sm:inline">
+                  {LANES.find((l) => l.id === c.laneId)?.name}
+                </span>
               </button>
               <button
                 type="button"
@@ -290,7 +292,7 @@ function DependsField({ card }: { card: Card }) {
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => void pick(c)}
-                  className={`flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] ${
+                  className={`flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] md:h-9 md:min-h-0 ${
                     i === idx ? 'bg-hover' : ''
                   }`}
                 >
@@ -341,27 +343,27 @@ function LinksField({ card }: { card: Card }) {
 
   return (
     <div>
-      <span className="mb-1.5 block text-[12px] font-medium text-muted">Links</span>
+      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">Links</span>
       <div className="rows">
         {card.branch && (
-          <div className="row">
-            <GitBranch className="h-3.5 w-3.5 shrink-0 text-subtle" />
-            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">{card.branch}</span>
-            <span className="shrink-0 rounded-full border border-line bg-bubble px-2 py-[1px] text-[11px] font-medium text-muted">
+          <div className="row items-start gap-3 py-3">
+            <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-subtle" />
+            <span className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-foreground">{card.branch}</span>
+            <span className="shrink-0 rounded-full border border-line bg-bubble px-2 py-0.5 text-[11px] font-medium text-muted">
               branch
             </span>
           </div>
         )}
         {card.links.length === 0 && !card.branch && <div className="row text-subtle">No links yet.</div>}
         {card.links.map((l) => (
-          <div key={l.id} className="row">
-            <div className="min-w-0 flex-1 py-1">
-              <p className="truncate text-[13px] font-medium text-foreground">{l.label}</p>
+          <div key={l.id} className="row items-start gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-foreground">{l.label}</p>
               <a
                 href={/^(https?:|mailto:)/i.test(l.url) ? l.url : undefined}
                 target="_blank"
                 rel="noreferrer"
-                className="block truncate text-[12px] text-brand underline"
+                className="mt-0.5 block break-all text-[12px] leading-relaxed text-brand underline"
               >
                 {l.url}
               </a>
@@ -378,7 +380,7 @@ function LinksField({ card }: { card: Card }) {
         ))}
       </div>
       <form
-        className="mt-3 flex gap-2"
+        className="mt-4 flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault()
           submit()
@@ -390,8 +392,7 @@ function LinksField({ card }: { card: Card }) {
           placeholder="Label"
           aria-label="Link label"
           maxLength={40}
-          className="field"
-          style={{ width: 130, flexShrink: 0 }}
+          className="field sm:w-[140px] sm:shrink-0 sm:flex-none"
         />
         <input
           value={url}

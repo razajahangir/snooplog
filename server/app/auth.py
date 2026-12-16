@@ -142,17 +142,22 @@ async def auth_callback(request: Request) -> Response:
     settings: Settings = request.app.state.settings
     token = await request.app.state.oauth.google.authorize_access_token(request)
     info = token["userinfo"]
+    if info.get("email_verified") is False:
+        raise AppError("email_unverified", "Sign in with a verified Google email address.", 403)
+    picture = info.get("picture")
+    if picture and not str(picture).startswith("https://"):
+        picture = None
 
     def save() -> str:
         with request.app.state.db.transaction() as tx:
-            user = upsert_user(tx, info["email"], info.get("name") or info["email"], info.get("picture"))
+            user = upsert_user(tx, info["email"], info.get("name") or info["email"], picture)
             return create_session(tx, settings, user.id)
 
     cookie = await run_in_threadpool(save)  # off the event loop, see stream.py
     response = RedirectResponse(settings.frontend_url)
     response.set_cookie(
         COOKIE_NAME, cookie, max_age=settings.session_days * 86400, httponly=True,
-        secure=settings.cookie_secure, samesite="lax",
+        secure=settings.cookie_secure, samesite="lax", path="/",
     )  # fmt: skip
     return response
 
@@ -173,7 +178,7 @@ async def dev_login(request: Request) -> Response:
     response = RedirectResponse(settings.frontend_url)
     response.set_cookie(
         COOKIE_NAME, cookie, max_age=settings.session_days * 86400, httponly=True,
-        secure=settings.cookie_secure, samesite="lax",
+        secure=settings.cookie_secure, samesite="lax", path="/",
     )  # fmt: skip
     return response
 
@@ -181,9 +186,12 @@ async def dev_login(request: Request) -> Response:
 @router.post("/api/auth/logout", status_code=204)
 def logout(request: Request, response: Response, tx: Transaction) -> None:
     """Delete the session row and the cookie."""
+    settings: Settings = request.app.state.settings
     user = load_user(tx, request)
     tx.run("DELETE FROM sessions WHERE user_id = :u", u=user.id)
-    response.delete_cookie(COOKIE_NAME)
+    response.delete_cookie(
+        COOKIE_NAME, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
+    )
 
 
 @router.get("/api/me")

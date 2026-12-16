@@ -41,14 +41,14 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
               this.setState({ error: null })
               onRetry?.()
             }}
-            className="h-9 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90"
           >
             Try again
           </button>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="h-9 rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover"
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover"
           >
             Reload page
           </button>

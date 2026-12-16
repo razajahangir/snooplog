@@ -8,7 +8,9 @@ import json
 
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
-from app.git_branch import check_branch_name, verify_branch_on_remote
+from app.git_branch import check_branch_name
+from app.limits import CARD_DESCRIPTION_MAX, require_max_chars
+from app.safe_input import require_safe_payload, require_safe_text
 from app.models import (
     AcceptanceItem,
     AgentCard,
@@ -37,6 +39,7 @@ LANE_NAMES = {
 }  # fmt: skip
 MAX_CARDS_PER_CALL = 25
 DELETABLE_LANES = ("backlog", "todo")
+_CARD_PATCH_COLUMNS = frozenset({"title", "description", "module_id", "branch"})
 
 # A key sees a card when it has all labels, or shares at least one label with the card.
 IN_KEY_SCOPE = """(:all_labels = 1 OR EXISTS (
@@ -75,9 +78,18 @@ def create_card(
     idempotency_key: str | None = None,
 ) -> Card:  # fmt: skip
     """Create a card. Its key is `prefix-n` from the board's counter, which only goes up."""
+    require_max_chars(data.description, CARD_DESCRIPTION_MAX, "Card description")
+    require_safe_text(data.title, "Card title")
+    require_safe_text(data.description, "Card description")
+    require_safe_payload(
+        [item.model_dump() for item in data.acceptance] + [link.model_dump() for link in data.links],
+        label="Card fields",
+    )
     board = tx.one("SELECT key_prefix, next_card_number FROM boards WHERE id = :b", b=board_id)
     if board is None:
         raise AppError("not_found", "Board not found.", 404)
+    if data.branch:
+        check_branch_name(data.branch)
     _check_links(data.links)
     _check_module(tx, board_id, data.module_id)
     _check_labels(tx, board_id, data.labels)
@@ -104,12 +116,20 @@ def create_card(
 
 
 def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
-    """Change only the fields that were sent."""
+    """Change only the fields that were sent. Branch names are format-checked and stored for monitoring only."""
     card = get_card(tx, card_id)
     sent = patch.model_dump(exclude_unset=True)
     if not sent:
         return card
+    if "description" in sent and sent["description"] is not None:
+        require_max_chars(sent["description"], CARD_DESCRIPTION_MAX, "Card description")
+        require_safe_text(sent["description"], "Card description")
+    if "title" in sent and sent["title"] is not None:
+        require_safe_text(sent["title"], "Card title")
+    if patch.acceptance is not None:
+        require_safe_payload([item.model_dump() for item in patch.acceptance], label="Acceptance")
     if patch.links is not None:
+        require_safe_payload([link.model_dump() for link in patch.links], label="Links")
         _check_links(patch.links)
     if "module_id" in sent:
         _check_module(tx, card.board_id, patch.module_id)
@@ -122,13 +142,11 @@ def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
         _replace_links(tx, card_id, patch.links)
     if "branch" in sent and sent["branch"]:
         check_branch_name(sent["branch"])
-        board = tx.one("SELECT git_remote FROM boards WHERE id = :b", b=card.board_id)
-        remote = board["git_remote"] if board else None
-        if remote:
-            verify_branch_on_remote(remote, sent["branch"])
     for field in ("title", "description", "module_id", "branch"):
         if field in sent:
-            tx.run(f"UPDATE cards SET {field} = :value WHERE id = :id", value=sent[field], id=card_id)  # field is ours
+            if field not in _CARD_PATCH_COLUMNS:
+                raise AppError("invalid_field", f"Cannot update card field {field}.", 400)
+            tx.run(f"UPDATE cards SET {field} = :value WHERE id = :id", value=sent[field], id=card_id)  # allowlisted
     if "branch" in sent and sent["branch"] and sent["branch"] != card.branch:
         record_event(tx, card.board_id, actor_id, "branch_pushed", f"pushed {sent['branch']}", card_id=card_id)
     else:
@@ -140,13 +158,36 @@ def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
 def move_card(
     tx: Tx, card_id: str, status: Status, actor_id: str, index: int | None = None, reason: str | None = None
 ) -> Card:  # fmt: skip
-    """Move a card to a lane at `index` (None = bottom). It takes the midpoint of its new neighbours."""
+    """Move a card to a lane at `index` (None = bottom). It takes the midpoint of its new neighbours.
+
+    Leaving Blocked is restricted: humans may always unblock; an agent may only unblock a card
+    it currently claims. Other agents are rejected (no set_status / resolve bypass).
+    """
     card = get_card(tx, card_id)
+    if reason:
+        require_safe_text(reason, "Move reason")
+    _assert_may_leave_blocked(tx, card, actor_id, status)
     position = _position_at(tx, card.board_id, status, card_id, index)
     tx.run("UPDATE cards SET status = :s, position = :p WHERE id = :id", s=status, p=position, id=card_id)
     summary = f"moved {card.key} to {LANE_NAMES[status]}"
     record_event(tx, card.board_id, actor_id, "card_moved", summary, card_id=card_id, reason=reason)
     return get_card(tx, card_id)
+
+
+def _assert_may_leave_blocked(tx: Tx, card: Card, actor_id: str, new_status: Status) -> None:
+    """Reject agent unblocks unless this actor claimed the card. Humans are unrestricted."""
+    if card.lane_id != "blocked" or new_status == "blocked":
+        return
+    row = tx.one("SELECT kind FROM actors WHERE id = :id", id=actor_id)
+    if row is not None and row["kind"] == "human":
+        return
+    if card.claimed_by == actor_id:
+        return
+    raise AppError(
+        "blocked_locked",
+        f"Only the agent that claimed {card.key} (or a human) can move it out of Blocked.",
+        403,
+    )
 
 
 def may_claim_as(tx: Tx, card_id: str, me_actor_id: str, claim_for: str) -> bool:
@@ -330,7 +371,10 @@ def claim_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> ClaimResult:
 
 
 def set_status_for_agent(tx: Tx, key: ApiKey, card_key: str, status: Status, reason: str | None) -> StatusResult:
-    """Move a card. Agents may not pull Backlog -> To do unless the board allows it."""
+    """Move a card. Agents may not pull Backlog -> To do unless the board allows it.
+
+    Leaving Blocked is only allowed for the agent that claimed the card (see `move_card`).
+    """
     card = find_card_for_agent(tx, key, card_key)
     board = tx.one("SELECT allow_backlog_to_todo FROM boards WHERE id = :b", b=card.board_id)
     allowed = bool(board and board["allow_backlog_to_todo"])
@@ -339,7 +383,14 @@ def set_status_for_agent(tx: Tx, key: ApiKey, card_key: str, status: Status, rea
         message = f"Refused: only a human can move {card.key} from Backlog to To do on this board."
         record_event(tx, card.board_id, key.actor_id, "locked_move", message, card_id=card.id, reason=reason)
         return StatusResult(moved=False, message=message, card=card)
-    moved = move_card(tx, card.id, status, key.actor_id, reason=reason)
+    try:
+        moved = move_card(tx, card.id, status, key.actor_id, reason=reason)
+    except AppError as error:
+        if error.code != "blocked_locked":
+            raise
+        # Soft refuse so the locked_move trail event is kept (raising would roll the tx back).
+        record_event(tx, card.board_id, key.actor_id, "locked_move", error.message, card_id=card.id, reason=reason)
+        return StatusResult(moved=False, message=error.message, card=card)
     return StatusResult(moved=True, message=f"Moved {card.key} to {LANE_NAMES[status]}.", card=moved)
 
 

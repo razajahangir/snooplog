@@ -58,7 +58,7 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 
 | Tool | What the agent uses it for |
 | --- | --- |
-| `get_rule_set` | Read the working rules for this board |
+| `get_rule_set` | Read this board's rules (override or live default) and where to copy them. Re-call when a reply includes `changes.rule_set`. |
 | `get_plan`, `save_plan`, `get_plan_changes` | Read, save and compare versions of the plan |
 | `create_cards`, `list_cards`, `get_card` | Add cards, list them, read one with its dependencies |
 | `claim_card`, `set_status`, `update_card` | Take an In progress card and move it along the board |

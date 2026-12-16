@@ -256,6 +256,77 @@ def test_card_stays_blocked_while_another_blocker_is_open(db: Database, world: W
         assert cards.get_card(tx, card_id).lane_id == "blocked"
 
 
+def test_claiming_agent_can_unblock_via_set_status(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        cards.claim_card_for_agent(tx, agent, "SM-1")
+        comments.add_comment(tx, world.card_ids[0], agent.actor_id, "Need a decision", "blocker", None)
+
+    with db.transaction() as tx:
+        result = cards.set_status_for_agent(tx, agent, "SM-1", "in_progress", "Unblocking")
+    assert result.moved is True
+    assert result.card.lane_id == "in_progress"
+
+
+def test_other_agent_cannot_unblock_a_claimed_card(db: Database, world: World, make_key: MakeKey) -> None:
+    _, owner = make_key("Owner")
+    _, other = make_key("Other")
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        cards.claim_card_for_agent(tx, owner, "SM-1")
+        comments.add_comment(tx, world.card_ids[0], owner.actor_id, "Need a decision", "blocker", None)
+
+    with db.transaction() as tx:
+        result = cards.set_status_for_agent(tx, other, "SM-1", "in_progress", "Trying to steal")
+        still = cards.get_card(tx, world.card_ids[0])
+    assert result.moved is False
+    assert "claimed" in result.message.lower() or "blocked" in result.message.lower()
+    assert still.lane_id == "blocked"
+
+
+def test_human_can_unblock_any_card_from_the_ui(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        cards.claim_card_for_agent(tx, agent, "SM-1")
+        comments.add_comment(tx, world.card_ids[0], agent.actor_id, "Need a decision", "blocker", None)
+
+    with db.transaction() as tx:
+        card = cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id, reason="Human unblocked")
+    assert card.lane_id == "in_progress"
+
+
+def test_agent_cannot_unblock_when_nobody_claimed(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        comments.add_comment(tx, world.card_ids[0], world.actor_id, "Need a decision", "blocker", None)
+
+    with db.transaction() as tx:
+        result = cards.set_status_for_agent(tx, agent, "SM-1", "done", "Skip blockers")
+        still = cards.get_card(tx, world.card_ids[0])
+    assert result.moved is False
+    assert still.lane_id == "blocked"
+
+
+async def test_rest_move_out_of_blocked_is_allowed_for_humans(
+    client: httpx.AsyncClient, db: Database, world: World, make_key: MakeKey
+) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
+        cards.claim_card_for_agent(tx, agent, "SM-1")
+        comments.add_comment(tx, world.card_ids[0], agent.actor_id, "Need a decision", "blocker", None)
+
+    response = await client.post(
+        f"/api/cards/{world.card_ids[0]}/move",
+        json={"laneId": "in_progress", "reason": "UI unblock"},
+    )
+    assert response.status_code == 200
+    assert response.json()["laneId"] == "in_progress"
+
+
 # ---- scopes, labels, modules ----------------------------------------------------------------------
 
 
@@ -420,18 +491,25 @@ def test_valid_branch_is_stored_without_a_git_remote(db: Database, world: World)
     assert "branch_pushed" in event_types(db, world.board_id)
 
 
-def test_unknown_remote_branch_is_refused(db: Database, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_branch_is_stored_even_when_a_git_remote_is_set(
+    db: Database, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Branches are monitoring labels only — existence on the remote is never checked."""
     from app import git_branch
 
-    def fake_remote(_remote: str, _name: str) -> None:
-        raise AppError("unknown_branch", "missing", 400)
+    def public_dns(host: str, *args: object, **kwargs: object) -> list:
+        del host, args, kwargs
+        import socket
 
-    monkeypatch.setattr(git_branch, "verify_branch_on_remote", fake_remote)
-    monkeypatch.setattr("app.services.cards.verify_branch_on_remote", fake_remote)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+
+    monkeypatch.setattr(git_branch.socket, "getaddrinfo", public_dns)
     with db.transaction() as tx:
         boards.update_board(
             tx, world.board_id, world.user_id, world.actor_id, BoardPatch(git_remote="https://example.com/repo.git")
         )
-        with pytest.raises(AppError) as error:
-            cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(branch="feat/does-not-exist"))
-    assert error.value.code == "unknown_branch"
+        card = cards.update_card(
+            tx, world.card_ids[0], world.actor_id, CardPatch(branch="feat/does-not-exist-on-remote")
+        )
+    assert card.branch == "feat/does-not-exist-on-remote"
+    assert "branch_pushed" in event_types(db, world.board_id)

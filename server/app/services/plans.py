@@ -12,6 +12,8 @@ from pathlib import Path
 
 from app.db import Row, Tx, now
 from app.events import record_event
+from app.limits import PLAN_MARKDOWN_MAX, require_max_chars
+from app.safe_input import require_safe_payload, require_safe_text
 from app.models import (
     ApiKey,
     AppError,
@@ -49,6 +51,10 @@ def get_plan(tx: Tx, board_id: str) -> Plan:
 
 def save_plan(tx: Tx, board_id: str, actor_id: str, markdown: str, hint: str, stack: list[StackItem]) -> int:
     """Store a new plan version and give every heading a stable id. Returns the new version number."""
+    require_max_chars(markdown, PLAN_MARKDOWN_MAX, "Plan markdown")
+    require_safe_text(markdown, "Plan markdown")
+    require_safe_text(hint, "Plan hint")
+    require_safe_payload([item.model_dump() for item in stack], label="Plan stack")
     versions = tx.all("SELECT version, markdown FROM plan_versions WHERE board_id = :b ORDER BY version", b=board_id)
     version = (versions[-1]["version"] if versions else 0) + 1
     previous = versions[-1]["markdown"] if versions else ""

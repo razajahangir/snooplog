@@ -1,7 +1,10 @@
+import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { LANES } from '../types'
 import { useApp } from '../store/app'
+import { GlassPanel } from './GlassPanel'
 
 export function CommandPalette() {
   const open = useApp((s) => s.paletteOpen)
@@ -82,45 +85,69 @@ export function CommandPalette() {
     setI(0)
   }
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
-      <button type="button" className="absolute inset-0 bg-foreground/40" aria-label="Close palette" onClick={() => setOpen(false)} />
-      <div className="drawer-glass relative w-full max-w-lg overflow-hidden rounded-[20px]">
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value)
-            setI(0)
-          }}
-          placeholder="Jump to a board, card, or trail event"
-          className="w-full border-b border-line bg-transparent px-4 py-3 text-[15px] outline-none"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false)
-            if (e.key === 'ArrowDown') {
-              e.preventDefault()
-              setI((n) => Math.min(items.length - 1, n + 1))
-            }
-            if (e.key === 'ArrowUp') {
-              e.preventDefault()
-              setI((n) => Math.max(0, n - 1))
-            }
-            if (e.key === 'Enter' && items[i]) {
-              items[i].run()
-              setOpen(false)
-              setQ('')
-            }
-          }}
-        />
+      <button
+        type="button"
+        tabIndex={-1}
+        className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
+        aria-label="Dismiss"
+        onClick={() => setOpen(false)}
+      />
+      <div className="relative w-full max-w-lg">
+        <GlassPanel
+          modal
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search or jump to"
+          className="w-full overflow-hidden rounded-[24px]"
+        >
+        <div className="flex items-center gap-2 border-b border-line px-3.5">
+          <Search className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setI(0)
+            }}
+            placeholder="Jump to a board, card, or trail event"
+            className="w-full bg-transparent py-3 text-[16px] outline-none focus-visible:outline-none md:text-[15px]"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setOpen(false)
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setI((n) => Math.min(items.length - 1, n + 1))
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setI((n) => Math.max(0, n - 1))
+              }
+              if (e.key === 'Enter' && items[i]) {
+                items[i].run()
+                setOpen(false)
+                setQ('')
+              }
+            }}
+          />
+          <button
+            type="button"
+            aria-label="Close search"
+            onClick={() => setOpen(false)}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground sm:h-7 sm:w-7"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
         <ul className="max-h-80 overflow-y-auto p-1">
           {items.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-muted">Nothing to sniff yet</li>}
           {items.map((item, idx) => (
             <li key={item.id}>
               <button
                 type="button"
-                className={`w-full rounded-[12px] px-3 py-2 text-left text-[13px] ${idx === i ? 'bg-hover' : ''}`}
+                className={`min-h-11 w-full rounded-[12px] px-3 py-2 text-left text-[13px] break-words ${idx === i ? 'bg-hover' : ''}`}
                 onMouseEnter={() => setI(idx)}
                 onClick={() => {
                   item.run()
@@ -133,7 +160,9 @@ export function CommandPalette() {
             </li>
           ))}
         </ul>
+        </GlassPanel>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

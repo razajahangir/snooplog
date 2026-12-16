@@ -58,7 +58,7 @@ export function TrailPage() {
           {brand.tagline} What happened on {board?.name ?? 'this board'}, who did it, and why.
         </p>
 
-        <div className="mb-5 grid grid-cols-4 gap-2 rounded-[14px] border border-line bg-surface p-3 lg:hidden">
+        <div className="mb-5 grid grid-cols-3 gap-2 rounded-[14px] border border-line bg-surface p-3 lg:hidden">
           <div>
             <p className="stat text-[20px]">{done}</p>
             <p className="text-[11px] text-subtle">done</p>
@@ -77,7 +77,7 @@ export function TrailPage() {
           <button
             type="button"
             onClick={() => setKind('all')}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors ${
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:px-3 md:py-1.5 md:text-[12px] ${
               kind === 'all' ? 'bg-primary font-medium text-primary-fg' : 'border border-line bg-surface text-muted hover:bg-hover'
             }`}
           >
@@ -86,7 +86,7 @@ export function TrailPage() {
           <button
             type="button"
             onClick={() => setKind('decision')}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors ${
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:px-3 md:py-1.5 md:text-[12px] ${
               kind === 'decision' ? 'bg-primary font-medium text-primary-fg' : 'border border-line bg-surface text-muted hover:bg-hover'
             }`}
           >
@@ -95,7 +95,7 @@ export function TrailPage() {
           <button
             type="button"
             onClick={() => setKind('blocker')}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors ${
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:px-3 md:py-1.5 md:text-[12px] ${
               kind === 'blocker' ? 'bg-primary font-medium text-primary-fg' : 'border border-line bg-surface text-muted hover:bg-hover'
             }`}
           >
@@ -106,7 +106,7 @@ export function TrailPage() {
               key={a.id}
               type="button"
               onClick={() => setActorFilter(actorFilter === a.id ? '' : a.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:px-3 md:py-1.5 md:text-[12px] ${
                 actorFilter === a.id
                   ? 'bg-primary font-medium text-primary-fg'
                   : 'border border-line bg-surface text-muted hover:bg-hover'
@@ -120,7 +120,7 @@ export function TrailPage() {
               key={a.id}
               type="button"
               onClick={() => setActorFilter(actorFilter === a.id ? '' : a.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:px-3 md:py-1.5 md:text-[12px] ${
                 actorFilter === a.id
                   ? 'bg-primary font-medium text-primary-fg'
                   : 'border border-line bg-surface text-muted hover:bg-hover'
@@ -157,7 +157,7 @@ export function TrailPage() {
                     setActorFilter('')
                     setCardFilter('')
                   }}
-                  className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-fg"
+                  className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg"
                 >
                   Clear filters
                 </button>
@@ -178,7 +178,7 @@ export function TrailPage() {
                   />
                   <button
                     type="button"
-                    className={`w-full rounded-[12px] border bg-surface p-3.5 text-left transition-colors hover:bg-hover ${
+                    className={`w-full min-w-0 rounded-[12px] border bg-surface p-3.5 text-left transition-colors hover:bg-hover ${
                       e.type === 'blocker' || e.type === 'locked_move'
                         ? 'border-danger'
                         : latest
@@ -207,7 +207,7 @@ export function TrailPage() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-[14.5px] font-medium text-foreground">{e.summary}</p>
+                            <p className="text-[14.5px] font-medium break-words text-foreground">{e.summary}</p>
                             {e.reason && (
                               <p className="mt-2 rounded-[10px] bg-bubble px-3 py-2 text-[12px] leading-relaxed text-muted">
                                 <span className="font-medium text-foreground">Why: </span>
@@ -230,7 +230,7 @@ export function TrailPage() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-[14.5px] font-medium text-foreground">{e.summary}</p>
+                            <p className="text-[14.5px] font-medium break-words text-foreground">{e.summary}</p>
                           </>
                         )}
 
@@ -254,7 +254,7 @@ export function TrailPage() {
                               </span>
                               <span className="text-muted">{e.summary}</span>
                               {e.type === 'card_moved' && card?.branch && (
-                                <span className="rounded-[6px] bg-code px-2 py-0.5 font-mono text-[11px] text-foreground">
+                                <span className="max-w-full break-all rounded-[6px] bg-code px-2 py-0.5 font-mono text-[11px] text-foreground">
                                   {card.branch}
                                 </span>
                               )}
@@ -277,7 +277,7 @@ export function TrailPage() {
         )}
       </div>
 
-      <aside className="sticky top-[74px] hidden w-[268px] shrink-0 space-y-3 lg:block">
+      <aside className="sticky top-0 hidden w-[268px] shrink-0 space-y-3 lg:block">
         <div className="rounded-[16px] border border-line bg-surface p-4">
           <p className="mb-3.5 font-serif text-[18px] leading-tight font-medium">This project so far</p>
           <div className="grid grid-cols-2 gap-y-4">

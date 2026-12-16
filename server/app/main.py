@@ -5,6 +5,8 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+from urllib.parse import urlparse
+
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,18 +14,18 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import auth
-from app.api import boards, cards, comments, keys, plans, stream
+from app.api import boards, cards, comments, keys, plans, rule_sets, stream
 from app.config import load_settings
 from app.db import Database
+from app.limits import MAX_BODY_BYTES
 from app.mcp.server import create_mcp
 from app.models import AppError
 from app.ratelimit import RateLimiter
 
 log = logging.getLogger("snooplog")
-
-MAX_BODY_BYTES = 6_000_000  # a plan or card is text; the biggest thing sent is a resized background image
 
 
 async def prune_forever(app: FastAPI) -> None:
@@ -34,6 +36,50 @@ async def prune_forever(app: FastAPI) -> None:
         except Exception:
             log.exception("Pruning old rows failed")
         await asyncio.sleep(3600)
+
+
+def _too_large_response(max_bytes: int) -> JSONResponse:
+    return JSONResponse(
+        {"code": "too_large", "message": f"Request body must be at most {max_bytes} bytes."},
+        status_code=400,
+    )
+
+
+async def _receive_body_capped(request: Request, max_bytes: int) -> bytes | JSONResponse:
+    """Read a chunked/unknown-length body, rejecting once it exceeds `max_bytes`.
+
+    uvicorn delivers `http.disconnect` immediately (no await) when the client hangs up.
+    That message must end the loop — never `continue` past it, or the worker spins at 100% CPU.
+    """
+    body = bytearray()
+    while True:
+        message = await request.receive()
+        msg_type = message.get("type")
+        if msg_type == "http.disconnect":
+            return JSONResponse(
+                {
+                    "code": "client_disconnected",
+                    "message": "Client disconnected before the body finished.",
+                },
+                status_code=400,
+            )
+        if msg_type != "http.request":
+            # Unknown ASGI type: abort cleanly rather than busy-loop.
+            return JSONResponse(
+                {
+                    "code": "client_disconnected",
+                    "message": "Client disconnected before the body finished.",
+                },
+                status_code=400,
+            )
+        chunk = message.get("body", b"")
+        if chunk:
+            body.extend(chunk)
+            if len(body) > max_bytes:
+                return _too_large_response(max_bytes)
+        if not message.get("more_body", False):
+            break
+    return bytes(body)
 
 
 def create_app() -> FastAPI:
@@ -48,7 +94,15 @@ def create_app() -> FastAPI:
         pruner.cancel()
         app.state.db.close()
 
-    app = FastAPI(title="Snooplog", lifespan=lifespan)
+    # Hide OpenAPI in production (secure cookies); keep it for local/test (COOKIE_SECURE=false).
+    docs = None if settings.cookie_secure else "/docs"
+    app = FastAPI(
+        title="Snooplog",
+        lifespan=lifespan,
+        docs_url=docs,
+        redoc_url=None if settings.cookie_secure else "/redoc",
+        openapi_url=None if settings.cookie_secure else "/openapi.json",
+    )
     app.state.settings = settings
     app.state.db = Database(settings)  # opens the database and applies any new migrations
     app.state.oauth = auth.build_oauth(settings)
@@ -63,15 +117,17 @@ def create_app() -> FastAPI:
         CORSMiddleware, allow_origins=[settings.frontend_url], allow_credentials=True,
         allow_methods=["*"], allow_headers=["*"],
     )  # fmt: skip
+    trusted = {"localhost", "127.0.0.1", "test", *settings.allowed_hosts}
+    frontend_host = urlparse(settings.frontend_url).hostname
+    if frontend_host:
+        trusted.add(frontend_host)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(trusted))
 
     @app.middleware("http")
     async def protect(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """Refuse huge bodies (they would hold the database lock) and add the standard browser protections."""
-        length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-            return JSONResponse({"code": "too_large", "message": "Request is too large."}, status_code=413)
+        # Rate-limit /api/ before buffering an unknown-length body (avoids work on floods).
         if request.url.path.startswith("/api/"):
-            # Login routes are tight (they are what an attacker hammers); the rest is generous for a busy page.
             login = request.url.path.startswith("/api/auth/")
             ip = request.client.host if request.client else "unknown"
             limit, name = (30, "login") if login else (1500, "api")
@@ -80,10 +136,34 @@ def create_app() -> FastAPI:
                     {"code": "rate_limited", "message": "Too many requests. Slow down and try again in a minute."},
                     status_code=429, headers={"Retry-After": "60"},
                 )  # fmt: skip
+
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            length = request.headers.get("content-length")
+            if length and length.isdigit():
+                # Fast path: known size — reject before any DB work without replaying the body.
+                if int(length) > MAX_BODY_BYTES:
+                    return _too_large_response(MAX_BODY_BYTES)
+            else:
+                # Chunked / missing Content-Length: count bytes while buffering, then replay.
+                capped = await _receive_body_capped(request, MAX_BODY_BYTES)
+                if isinstance(capped, JSONResponse):
+                    return capped
+                cached = capped
+
+                async def receive() -> dict[str, object]:
+                    nonlocal cached
+                    chunk, cached = cached, b""
+                    return {"type": "http.request", "body": chunk, "more_body": False}
+
+                request = Request(request.scope, receive)
+
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        if settings.cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     @app.exception_handler(AppError)
@@ -101,7 +181,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"code": "http_error", "message": str(error.detail)}, status_code=error.status_code)
 
     app.include_router(auth.router)
-    for module in (boards, cards, comments, plans, keys, stream):
+    for module in (boards, cards, comments, plans, keys, rule_sets, stream):
         app.include_router(module.router)
 
     mcp = create_mcp(app)

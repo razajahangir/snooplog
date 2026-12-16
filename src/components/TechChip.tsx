@@ -48,7 +48,7 @@ export function TechChip({
   const title = `${item.name} · ${item.category}${item.why ? ` · ${item.why}` : ''}${tinted ? ` · added in v${version}` : ''}`
   return (
     <span
-      className={`inline-flex h-7 max-w-full items-center rounded-full border text-[12px] font-medium transition-opacity ${
+      className={`inline-flex min-h-11 max-w-full items-center rounded-full border text-[12px] font-medium transition-opacity md:h-7 md:min-h-0 ${
         tinted ? '' : 'border-line bg-surface text-foreground'
       } ${dim ? 'opacity-30' : ''}`}
       style={tinted ? { background: c.bg, borderColor: c.bar, color: c.fg } : undefined}
@@ -72,7 +72,7 @@ export function TechChip({
           type="button"
           aria-label={`Remove ${item.name}`}
           onClick={onRemove}
-          className="mr-1 grid h-5 w-5 shrink-0 place-items-center rounded-full opacity-70 hover:bg-foreground/10 hover:opacity-100"
+          className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full opacity-70 hover:bg-foreground/10 hover:opacity-100 md:h-5 md:w-5"
         >
           <X className="h-3 w-3" />
         </button>

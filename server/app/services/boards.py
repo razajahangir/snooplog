@@ -2,12 +2,18 @@
 
 import re
 
+from app.background_image import validate_background_image
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
+from app.git_branch import validate_git_remote
 from app.models import Actor, AppError, Board, BoardPatch, Label, Module, TrailEvent
 from app.services.keys import row_to_actor
 
 MODULE_COLORS = ("brand", "todo", "backlog", "progress", "review", "danger", "subtle")
+# Explicit allowlist — never interpolate untrusted keys into SQL.
+_BOARD_PATCH_COLUMNS = frozenset(
+    {"name", "background", "theme_id", "background_image", "allow_backlog_to_todo", "git_remote"}
+)
 
 
 def row_to_label(row: Row) -> Label:
@@ -67,14 +73,15 @@ def update_board(tx: Tx, board_id: str, user_id: str, actor_id: str, patch: Boar
     get_board(tx, board_id, user_id)
     changes = patch.model_dump(exclude_unset=True, exclude={"labels"})
     for field, value in changes.items():
+        if field not in _BOARD_PATCH_COLUMNS:
+            raise AppError("invalid_field", f"Cannot update board field {field}.", 400)
         if field == "allow_backlog_to_todo":
             value = int(value)
-        if field == "git_remote" and value and not (
-            value.startswith("https://") or value.startswith("http://")
-            or value.startswith("git@") or value.startswith("ssh://")
-        ):
-            raise AppError("invalid_remote", "Git remote must be an https, ssh, or git@ URL.", 400)
-        tx.run(f"UPDATE boards SET {field} = :value WHERE id = :id", value=value, id=board_id)  # field names are ours
+        if field == "git_remote" and value:
+            value = validate_git_remote(value)
+        if field == "background_image":
+            value = validate_background_image(value)
+        tx.run(f"UPDATE boards SET {field} = :value WHERE id = :id", value=value, id=board_id)  # field from allowlist
     if patch.labels is not None:
         _replace_labels(tx, board_id, patch.labels)
     record_event(tx, board_id, actor_id, "board_updated", "changed board settings")
@@ -165,17 +172,28 @@ def _unused_prefix(tx: Tx, name: str) -> str:
 
 
 def _replace_labels(tx: Tx, board_id: str, labels: list[Label]) -> None:
-    """Make the board's labels equal `labels`. Deleting a label cascades to cards and key scopes (rule 4)."""
-    wanted = {label.id: label for label in labels}
+    """Make the board's labels equal `labels`. Deleting a label cascades to cards and key scopes (rule 4).
+
+    Only IDs that already belong to this board are updated. Unknown or foreign IDs get a fresh
+    UUID so a client cannot overwrite another board's (or tenant's) label row via ON CONFLICT.
+    """
     names = [label.name.strip().lower() for label in labels]
     if len(set(names)) != len(names):
         raise AppError("duplicate_label", "Label names must be unique on a board.", 409)
-    for row in tx.all("SELECT id FROM labels WHERE board_id = :b", b=board_id):
-        if row["id"] not in wanted:
-            tx.run("DELETE FROM labels WHERE id = :id", id=row["id"])
+    existing = {row["id"] for row in tx.all("SELECT id FROM labels WHERE board_id = :b", b=board_id)}
+    keep = {label.id for label in labels if label.id in existing}
+    for label_id in existing - keep:
+        tx.run("DELETE FROM labels WHERE id = :id AND board_id = :b", id=label_id, b=board_id)
     for label in labels:
-        tx.run(
-            """INSERT INTO labels (id, board_id, name, color) VALUES (:id, :b, :name, :color)
-               ON CONFLICT (id) DO UPDATE SET name = :name, color = :color""",
-            id=label.id, b=board_id, name=label.name.strip().lower(), color=label.color,
-        )  # fmt: skip
+        name = label.name.strip().lower()
+        if label.id in existing:
+            tx.run(
+                "UPDATE labels SET name = :name, color = :color WHERE id = :id AND board_id = :b",
+                name=name, color=label.color, id=label.id, b=board_id,
+            )  # fmt: skip
+        else:
+            tx.run(
+                "INSERT INTO labels (id, board_id, name, color) VALUES (:id, :b, :name, :color)",
+                id=new_id(), b=board_id, name=name, color=label.color,
+            )  # fmt: skip
+

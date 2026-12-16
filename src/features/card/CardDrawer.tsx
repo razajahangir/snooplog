@@ -1,13 +1,18 @@
-import { Check, Copy, GitBranch, Send, Trash2, X } from 'lucide-react'
+import { Check, Copy, GitBranch, Lock, Send, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { openDependencies } from '../../lib/deps'
 import { prettyKey } from '../../lib/format'
 import { relativeTime } from '../../lib/time'
-import { LANES, type Label, type LaneId } from '../../types'
+import { LANES, type Actor, type Card, type Label, type LaneId } from '../../types'
 import { useApp } from '../../store/app'
+import { GlassPanel } from '../../components/GlassPanel'
 import { AcceptanceList } from './AcceptanceList'
 import { ContextTab } from './ContextTab'
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 const NO_LABELS: Label[] = []
 
 type Tab = 'overview' | 'brief' | 'context' | 'thread'
@@ -40,6 +45,7 @@ export function CardDrawer({
   const toggleLabel = useApp((s) => s.toggleLabel)
   const boardLabels = useApp((s) => s.boards.find((b) => b.id === card?.boardId)?.labels ?? NO_LABELS)
   const toast = useApp((s) => s.toast)
+  const allCards = useApp((s) => s.cards)
   const deps = useApp((s) => s.dependencies)
   const resolveBlocker = useApp((s) => s.resolveBlocker)
   const highlightId = useApp((s) => s.highlightCommentId)
@@ -55,6 +61,7 @@ export function CardDrawer({
   const openBlocker = card?.laneId !== 'done' && comments.some((c) => c.kind === 'blocker' && !c.resolvedAt)
   const replyRef = useRef<HTMLInputElement | null>(null)
   const highlightRef = useRef<HTMLDivElement | null>(null)
+  const drawerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (highlight && tab === 'thread') highlightRef.current?.scrollIntoView({ block: 'center' })
@@ -62,12 +69,36 @@ export function CardDrawer({
 
   useEffect(() => {
     if (!card) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setHighlight(null)
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab' || !drawerRef.current) return
+      const nodes = [...drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => el.tabIndex !== -1 && !el.hasAttribute('disabled'),
+      )
+      if (nodes.length === 0) return
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [card, onClose, setHighlight])
 
   useEffect(() => {
     if (focusReply && card) {
@@ -82,38 +113,51 @@ export function CardDrawer({
 
   const agents = actors.filter((a) => a.kind === 'agent')
   const claimed = actors.find((a) => a.id === card?.claimedBy)
+  const waitingOn = card ? openDependencies(deps, allCards, card.id) : []
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <AnimatePresence>
       {card && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-3 md:p-6">
+        <div className="fixed inset-0 z-40 flex items-end justify-center md:items-center md:p-6">
           <motion.button
             type="button"
+            tabIndex={-1}
             aria-label="Close card"
-            className="absolute inset-0 bg-foreground/40"
+            className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={close}
           />
           <motion.aside
+            ref={drawerRef}
             role="dialog"
-            aria-modal
+            aria-modal="true"
             aria-label={`${prettyKey(card.key)} details`}
-            className="drawer-glass relative flex h-[min(580px,90svh)] w-full max-w-[640px] flex-col rounded-[20px]"
-            initial={{ y: 12, opacity: 0 }}
+            className="relative flex h-[min(94svh,100%)] w-full max-w-[720px] flex-col md:h-[min(88svh,720px)]"
+            initial={{ y: 48, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 8, opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            exit={{ y: 32, opacity: 0 }}
+            transition={{ duration: 0.2 }}
           >
-            <header className="flex items-start gap-2 border-b border-line px-4 py-3.5 md:px-5 md:py-4">
+            <GlassPanel
+              modal
+              className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom)] md:rounded-[26px]"
+            >
+            <div className="flex justify-center pt-2 md:hidden" aria-hidden>
+              <span className="h-1 w-10 rounded-full bg-line" />
+            </div>
+            <header className="flex items-start gap-3 border-b border-line px-4 py-3 md:px-6 md:py-5">
               <div className="min-w-0 flex-1">
                 <span className="font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
-                <input
+                <textarea
                   value={card.title}
                   onChange={(e) => void patch(card.id, { title: e.target.value })}
                   aria-label="Card title"
-                  className="mt-0.5 w-full bg-transparent font-serif text-[20px] leading-tight font-medium text-foreground outline-none"
+                  rows={2}
+                  className="mt-0.5 w-full resize-none overflow-hidden bg-transparent font-serif text-[18px] leading-snug font-medium break-words text-foreground outline-none focus-visible:outline-none md:text-[20px]"
                 />
               </div>
               {(card.laneId === 'backlog' || card.laneId === 'todo') && (
@@ -123,7 +167,7 @@ export function CardDrawer({
                     if (!window.confirm(`Delete ${prettyKey(card.key)}? This cannot be undone.`)) return
                     void removeCard(card.id).then(close)
                   }}
-                  className="rounded-[10px] p-1.5 text-muted hover:bg-hover hover:text-danger"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-hover hover:text-danger md:h-8 md:w-8"
                   aria-label="Delete card"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -132,14 +176,14 @@ export function CardDrawer({
               <button
                 type="button"
                 onClick={close}
-                className="rounded-[10px] p-1.5 text-muted hover:bg-hover hover:text-foreground"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-hover hover:text-foreground md:h-8 md:w-8"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </header>
 
-            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-3 no-scrollbar" role="tablist" aria-label="Card sections">
+            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-3 no-scrollbar md:px-4" role="tablist" aria-label="Card sections">
               {TABS.map(([id, label]) => {
                 const count =
                   id === 'brief'
@@ -157,7 +201,7 @@ export function CardDrawer({
                     role="tab"
                     aria-selected={tab === id}
                     onClick={() => setTabState({ id: cardId, tab: id })}
-                    className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] transition-colors ${
+                    className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] transition-colors md:min-h-0 ${
                       tab === id
                         ? 'border-foreground font-semibold text-foreground'
                         : 'border-transparent font-medium text-muted hover:text-foreground'
@@ -178,100 +222,30 @@ export function CardDrawer({
               })}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" role="tabpanel">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-6" role="tabpanel">
               {tab === 'overview' && (
-                <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium text-muted">Status</span>
-                  <select
-                    value={card.laneId}
-                    onChange={(e) => void moveCard(card.id, e.target.value as LaneId, 0)}
-                    className="field"
-                  >
-                    {LANES.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium text-muted">Claimed by</span>
-                  <select
-                    value={card.claimedBy ?? ''}
-                    onChange={(e) => void claimCard(card.id, e.target.value || null)}
-                    className="field"
-                  >
-                    <option value="">Unclaimed</option>
-                    {agents.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  {card.claimedBy && card.claimedAt && (
-                    <span className="mt-1 block text-[11px] text-subtle">Claimed {relativeTime(card.claimedAt)}</span>
-                  )}
-                </label>
-              </div>
-              <div>
-                <span className="mb-1.5 block text-[12px] font-medium text-muted">Labels</span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {boardLabels.map((lb) => {
-                    const active = card.labels.some((l) => l.id === lb.id)
-                    return (
-                      <button
-                        key={lb.id}
-                        type="button"
-                        onClick={() => void toggleLabel(card.id, lb)}
-                        className={`rounded-full border px-3 py-1 text-[12px] transition-colors ${
-                          active
-                            ? 'border-brand bg-brand-soft font-medium text-foreground'
-                            : 'border-line bg-surface text-subtle hover:bg-hover'
-                        }`}
-                      >
-                        {lb.name}
-                      </button>
-                    )
-                  })}
-                  {claimed && (
-                    <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand">
-                      <span className="grid h-4 w-4 place-items-center rounded-full bg-primary font-mono text-[8px] text-primary-fg">
-                        {claimed.initials}
-                      </span>
-                      {claimed.name}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {card.branch && (
-                <div className="flex items-center gap-2 rounded-[12px] border border-line bg-code px-3 py-2 font-mono text-[12px] text-foreground">
-                  <GitBranch className="h-3.5 w-3.5 shrink-0 text-subtle" />
-                  <span className="min-w-0 flex-1 truncate">{card.branch}</span>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 font-sans text-[11px] text-muted hover:bg-hover hover:text-foreground"
-                    aria-label="Copy branch"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(card.branch ?? '')
-                      setCopied(true)
-                      toast('Branch copied')
-                      window.setTimeout(() => setCopied(false), 1800)
-                    }}
-                  >
-                    {copied ? <Check className="h-3 w-3 text-brand" /> : <Copy className="h-3 w-3" />}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              )}
-                </div>
+                <OverviewFields
+                  card={card}
+                  agents={agents}
+                  claimed={claimed}
+                  boardLabels={boardLabels}
+                  waitingOn={waitingOn}
+                  copied={copied}
+                  onMove={(lane) => void moveCard(card.id, lane, 0)}
+                  onClaim={(id) => void claimCard(card.id, id)}
+                  onToggleLabel={(lb) => void toggleLabel(card.id, lb)}
+                  onCopyBranch={() => {
+                    void navigator.clipboard.writeText(card.branch ?? '')
+                    setCopied(true)
+                    toast('Branch copied')
+                    window.setTimeout(() => setCopied(false), 1800)
+                  }}
+                />
               )}
               {tab === 'brief' && (
-                <div className="space-y-5">
+                <div className="space-y-7">
               <div>
-                <span className="mb-1.5 block text-[12px] font-medium text-muted">Description</span>
+                <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">Description</span>
                 <textarea
                   rows={5}
                   value={card.description}
@@ -338,7 +312,7 @@ export function CardDrawer({
                             </span>
                           )}
                         </div>
-                        <p className={`leading-snug ${open || m.kind !== 'blocker' ? 'text-foreground' : 'text-muted'}`}>{m.body}</p>
+                        <p className={`leading-snug break-words ${open || m.kind !== 'blocker' ? 'text-foreground' : 'text-muted'}`}>{m.body}</p>
                         {m.kind === 'decision' && m.reason && (
                           <p className="mt-1 text-[12px] leading-snug text-muted">
                             <span className="font-medium">Why:</span> {m.reason}
@@ -353,14 +327,14 @@ export function CardDrawer({
                           <button
                             type="button"
                             onClick={() => void resolveBlocker(m.id)}
-                            className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-foreground hover:bg-hover"
+                            className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-hover md:min-h-0 md:h-7 md:text-[12px]"
                           >
                             Mark resolved
                           </button>
                         )}
                         {open && (
                           <form
-                            className="mt-2.5 flex gap-1.5"
+                            className="mt-2.5 flex flex-col gap-1.5 sm:flex-row"
                             onSubmit={(e) => {
                               e.preventDefault()
                               const data = new FormData(e.currentTarget)
@@ -380,7 +354,7 @@ export function CardDrawer({
                             />
                             <button
                               type="submit"
-                              className="rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-fg"
+                              className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-primary px-3 text-[13px] font-medium text-primary-fg md:min-h-0 md:px-3 md:py-1.5 md:text-[12px]"
                             >
                               Reply
                             </button>
@@ -411,7 +385,7 @@ export function CardDrawer({
                     key={k}
                     type="button"
                     onClick={() => setKind(k)}
-                    className={`rounded-full px-2.5 py-0.5 capitalize transition-colors ${
+                    className={`inline-flex min-h-11 items-center rounded-full px-3.5 capitalize transition-colors md:min-h-0 md:px-2.5 md:py-0.5 ${
                       kind === k ? 'bg-primary font-medium text-primary-fg' : 'bg-bubble text-muted hover:bg-hover'
                     }`}
                   >
@@ -445,16 +419,151 @@ export function CardDrawer({
                 <button
                   type="submit"
                   aria-label="Send"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-fg hover:opacity-90"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-fg hover:opacity-90 md:h-9 md:w-9"
                 >
                   <Send className="h-3.5 w-3.5" />
                 </button>
               </div>
             </form>
             )}
+            </GlassPanel>
           </motion.aside>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
+  )
+}
+
+function MetaLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">{children}</span>
+}
+
+function OverviewFields({
+  card,
+  agents,
+  claimed,
+  boardLabels,
+  waitingOn,
+  copied,
+  onMove,
+  onClaim,
+  onToggleLabel,
+  onCopyBranch,
+}: {
+  card: Card
+  agents: Actor[]
+  claimed: Actor | undefined
+  boardLabels: Label[]
+  waitingOn: Card[]
+  copied: boolean
+  onMove: (lane: LaneId) => void
+  onClaim: (id: string | null) => void
+  onToggleLabel: (lb: Label) => void
+  onCopyBranch: () => void
+}) {
+  return (
+    <div className="space-y-7">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-x-8">
+        <label className="block min-w-0">
+          <MetaLabel>Status</MetaLabel>
+          <select value={card.laneId} onChange={(e) => onMove(e.target.value as LaneId)} className="field">
+            {LANES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block min-w-0">
+          <MetaLabel>Claimed by</MetaLabel>
+          <select value={card.claimedBy ?? ''} onChange={(e) => onClaim(e.target.value || null)} className="field">
+            <option value="">Unclaimed</option>
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          {claimed && (
+            <span className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-primary font-mono text-[9px] text-primary-fg">
+                {claimed.initials}
+              </span>
+              <span className="min-w-0 truncate font-medium text-foreground">{claimed.name}</span>
+              {card.claimedAt && <span className="shrink-0 text-subtle">· {relativeTime(card.claimedAt)}</span>}
+            </span>
+          )}
+        </label>
+      </div>
+
+      <div>
+        <MetaLabel>Labels</MetaLabel>
+        {boardLabels.length === 0 ? (
+          <p className="text-[13px] text-subtle">No labels on this board yet.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {boardLabels.map((lb) => {
+              const active = card.labels.some((l) => l.id === lb.id)
+              return (
+                <button
+                  key={lb.id}
+                  type="button"
+                  onClick={() => onToggleLabel(lb)}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] transition-colors md:min-h-0 md:py-1.5 md:text-[12px] ${
+                    active
+                      ? 'border-brand bg-brand-soft font-medium text-foreground'
+                      : 'border-line bg-surface text-subtle hover:bg-hover'
+                  }`}
+                >
+                  {lb.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {waitingOn.length > 0 && (
+        <div>
+          <MetaLabel>Waiting on</MetaLabel>
+          <ul className="space-y-2">
+            {waitingOn.map((c) => (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-[12px] border border-line bg-panel px-3.5 py-3"
+              >
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-subtle" />
+                <span className="shrink-0 font-mono text-[11px] leading-5 text-subtle">{prettyKey(c.key)}</span>
+                <span className="min-w-0 flex-1 text-[13px] leading-snug text-foreground">{c.title}</span>
+                <span className="w-full text-[11px] text-subtle sm:ml-auto sm:w-auto sm:self-center">
+                  {LANES.find((l) => l.id === c.laneId)?.name}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {card.branch && (
+        <div>
+          <MetaLabel>Git branch</MetaLabel>
+          <div className="flex items-center gap-3 rounded-[12px] border border-line bg-code px-3.5 py-3 font-mono text-[12px] text-foreground">
+            <GitBranch className="h-4 w-4 shrink-0 text-subtle" />
+            <span className="min-w-0 flex-1 break-all">{card.branch}</span>
+            <button
+              type="button"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface px-3 font-sans text-[12px] text-muted hover:bg-hover hover:text-foreground md:min-h-0 md:px-2.5 md:py-1 md:text-[11px]"
+              aria-label="Copy branch"
+              onClick={onCopyBranch}
+            >
+              {copied ? <Check className="h-3 w-3 text-brand" /> : <Copy className="h-3 w-3" />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

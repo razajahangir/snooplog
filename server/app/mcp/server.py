@@ -7,45 +7,50 @@ Every tool is a plain function `tool(tx, agent, ...)`. The wrapper in `create_mc
 
 import inspect
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 from pydantic_core import to_jsonable_python
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import agent_from_header
 from app.db import Tx
+from app.limits import CARD_DESCRIPTION_MAX, COMMENT_BODY_MAX, PLAN_MARKDOWN_MAX
 from app.models import ApiKey, AppError, CardLink, CommentKind, NewAgentCard, StackItem, Status
+from app.safe_input import MAX_INPUT_DEPTH, check_safe_depth, check_safe_text
 from app.services import cards as cards_service
 from app.services import comments as comments_service
 from app.services import keys as keys_service
 from app.services import plans as plans_service
+from app.services import rule_sets as rule_sets_service
 
-# The same text as the "Download rule-set" button in the web app.
-RULE_SET = """# Agent rules for Snooplog
-
-- Leave a Trail event for every move, comment, and branch.
-- Mark questions as blockers so humans can reply directly.
-- Record decisions with a clear one-line why.
-- Never pull Backlog → To do unless the board toggle is enabled.
-- Skip any To do card with `blocked_by_dependencies: true`; pick the next ready card instead.
-- Read `get_card` dependencies before you start: every one must be Done.
-- Only claim In progress cards; move the card first.
-- Only delete Backlog or To do cards.
-"""
+PlanMarkdown = Annotated[str, Field(max_length=PLAN_MARKDOWN_MAX), AfterValidator(check_safe_text)]
+CommentBody = Annotated[str, Field(min_length=1, max_length=COMMENT_BODY_MAX), AfterValidator(check_safe_text)]
+OptionalCardDescription = Annotated[
+    str | None,
+    Field(default=None, max_length=CARD_DESCRIPTION_MAX),
+    AfterValidator(lambda v: check_safe_text(v) if v is not None else v),
+]
+SafeHint = Annotated[str, AfterValidator(check_safe_text)]
+OptionalSafeReason = Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)]
 
 
 class NewStackItem(BaseModel):
     """One technology in a plan's stack, as an agent sends it."""
 
-    name: str
-    category: str
+    name: Annotated[str, AfterValidator(check_safe_text)]
+    category: Annotated[str, AfterValidator(check_safe_text)]
     catalog_id: str | None = None
-    why: str | None = None
+    why: Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)] = None
+
+    @model_validator(mode="after")
+    def _reject_extreme_nesting(self) -> "NewStackItem":
+        check_safe_depth(self.model_dump(), max_depth=MAX_INPUT_DEPTH, label="Stack item")
+        return self
 
 
 TOOLS: list[Callable[..., Any]] = []
@@ -61,9 +66,12 @@ def tool(fn: Callable[..., Any]) -> Callable[..., Any]:
 
 
 @tool
-def get_rule_set(tx: Tx, agent: ApiKey) -> str:
-    """The rules every agent must follow on this board, as markdown."""
-    return RULE_SET
+def get_rule_set(tx: Tx, agent: ApiKey) -> Any:
+    """The rules every agent must follow on this board. Write `markdown` into the project rule-set
+    path in `install`, then call this tool again at the start of each session."""
+    rules = rule_sets_service.resolved_for_board(tx, agent.board_id)
+    keys_service.mark_rule_set_seen(tx, agent.id, rule_sets_service.version_for_board(tx, agent.board_id))
+    return rules
 
 
 @tool
@@ -77,8 +85,15 @@ def get_plan(tx: Tx, agent: ApiKey, version: int | None = None) -> Any:
 
 
 @tool
-def save_plan(tx: Tx, agent: ApiKey, markdown: str, stack: list[NewStackItem], hint: str) -> Any:
-    """Save a new plan version. Every heading gets a stable section id. `hint` is a short note on what changed."""
+def save_plan(tx: Tx, agent: ApiKey, markdown: PlanMarkdown, stack: list[NewStackItem], hint: SafeHint) -> Any:
+    """Save a new plan version. Every heading gets a stable section id. `hint` is a short note on what changed.
+    Only full-scope keys (`all_labels`) may save the plan."""
+    if not agent.all_labels:
+        raise AppError(
+            "forbidden",
+            "Only full-scope API keys can save the plan. Create a key with all labels enabled.",
+            403,
+        )
     items = [StackItem(**item.model_dump()) for item in stack]
     version = plans_service.save_plan(tx, agent.board_id, agent.actor_id, markdown, hint, items)
     keys_service.mark_plan_seen(tx, agent.id, version)  # you wrote it, so you have seen it
@@ -123,17 +138,21 @@ def claim_card(tx: Tx, agent: ApiKey, key: str) -> Any:
 
 
 @tool
-def set_status(tx: Tx, agent: ApiKey, key: str, status: Status, reason: str | None = None) -> Any:
+def set_status(tx: Tx, agent: ApiKey, key: str, status: Status, reason: OptionalSafeReason = None) -> Any:
     """Move a card to a status and say why. Backlog → To do is refused unless the board allows it."""
     return cards_service.set_status_for_agent(tx, agent, key, status, reason)
 
 
 @tool
 def update_card(
-    tx: Tx, agent: ApiKey, key: str, description: str | None = None, branch: str | None = None,
+    tx: Tx,
+    agent: ApiKey,
+    key: str,
+    description: OptionalCardDescription = None,
+    branch: str | None = None,
     links: list[CardLink] | None = None,
 ) -> Any:  # fmt: skip
-    """Change description, branch, or links (http/https). Branch must be a git ref; a board git remote is checked."""
+    """Change description, branch, or links (http/https). Branch must be a git ref (recorded for monitoring only)."""
     return cards_service.update_card_for_agent(tx, agent, key, description, branch, links)
 
 
@@ -148,7 +167,12 @@ def delete_card(tx: Tx, agent: ApiKey, key: str) -> Any:
 
 @tool
 def add_comment(
-    tx: Tx, agent: ApiKey, key: str, body: str, kind: CommentKind = "message", reason: str | None = None
+    tx: Tx,
+    agent: ApiKey,
+    key: str,
+    body: CommentBody,
+    kind: CommentKind = "message",
+    reason: OptionalSafeReason = None,
 ) -> Any:
     """Comment on a card. Use kind 'blocker' for a question (it moves an In progress card to Blocked) or
     'decision' with a one-line `reason`."""
@@ -190,12 +214,20 @@ def _transport_security(app: FastAPI) -> TransportSecuritySettings:
     frontend_host = urlparse(settings.frontend_url).hostname
     names = {"localhost", "127.0.0.1", "[::1]", *settings.allowed_hosts, *([frontend_host] if frontend_host else [])}
     hosts = [h for name in sorted(names) for h in (name, f"{name}:*")]
-    origins = [f"{scheme}://{h}" for h in hosts for scheme in ("http", "https")]
+    # Production (secure cookies) only allows https origins for non-loopback hosts.
+    schemes = ("http", "https") if not settings.cookie_secure else ("https",)
+    loopback = {"localhost", "127.0.0.1", "[::1]", "localhost:*", "127.0.0.1:*", "[::1]:*"}
+    origins: list[str] = []
+    for host in hosts:
+        for scheme in schemes:
+            origins.append(f"{scheme}://{host}")
+        if settings.cookie_secure and host in loopback:
+            origins.append(f"http://{host}")
     return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
 
 
 def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., Awaitable[dict[str, Any]]]:
-    """Wrap a tool so its reply is `{ data, notifications? }`.
+    """Wrap a tool so its reply is `{ data, notifications?, changes? }`.
 
     This is the only place notifications are built. It also authenticates the key and records `last_used_at`.
     """
@@ -223,15 +255,19 @@ def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., A
                         "board_archived", "This board is archived. A person must restore it before agents use it.", 403
                     )
                 keys_service.touch_key(tx, agent.id)
+                if limiter.hit(f"mcp:{agent.id}", 60) > 300:
+                    raise AppError("rate_limited", "Too many MCP requests. Try again in a minute.", 429)
                 data = fn(tx, agent, **arguments)
-                # After the tool ran, so comments it just read are not announced again.
+                # After the tool ran, so a get_plan / get_rule_set is not also announced as stale.
                 return data, keys_service.notifications_for(tx, agent)
 
         # Off the event loop: the database lock can be held by a request that needs the loop to finish.
-        data, notifications = await run_in_threadpool(run)
+        data, (notifications, changes) = await run_in_threadpool(run)
         reply: dict[str, Any] = {"data": to_jsonable_python(data, by_alias=True)}
         if notifications:  # left out when there is nothing to say
             reply["notifications"] = to_jsonable_python(notifications, by_alias=True)
+        if changes:
+            reply["changes"] = changes.model_dump(exclude_none=True)
         return reply
 
     # FastMCP builds the tool's input schema from this signature: hide `tx` and `agent` from agents,

@@ -13,7 +13,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app.db import Database
 from app.models import ApiKey
-from app.services import comments, keys
+from app.services import comments, keys, plans, rule_sets
 from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -114,21 +114,21 @@ async def test_reply_has_no_notifications_when_there_is_nothing_new(
         reply = await call(session, "list_cards")
 
     assert "notifications" not in reply
+    assert "changes" not in reply
 
 
-async def test_plan_updated_is_announced_until_the_agent_reads_the_plan(
+async def test_plan_updated_is_announced_once_then_cleared(
     running_app: FastAPI, world: World, make_key: MakeKey
 ) -> None:
     raw, _ = make_key()
     async with connect(running_app, raw) as session:
         first = await call(session, "list_cards")
         second = await call(session, "list_cards")
-        await call(session, "get_plan")
-        third = await call(session, "list_cards")
 
     assert first["notifications"]["plan_updated"] is True
-    assert second["notifications"]["plan_updated"] is True
-    assert "notifications" not in third
+    assert first["changes"]["plan"] == "updated"
+    assert "changes" not in second
+    assert "notifications" not in second
 
 
 async def test_a_new_comment_on_the_claimed_card_is_announced_once(
@@ -239,3 +239,37 @@ async def test_delete_card_removes_a_backlog_card(running_app: FastAPI, world: W
         missing = await session.call_tool("get_card", {"key": key})
     assert deleted["data"]["deleted"] is True
     assert missing.isError is True
+
+
+async def test_rule_set_edit_pings_once_on_the_next_mcp_call(
+    running_app: FastAPI, db: Database, world: World, make_key: MakeKey
+) -> None:
+    raw, _ = make_key()
+    async with connect(running_app, raw) as session:
+        await call(session, "get_plan")
+        await call(session, "get_rule_set")
+        with db.transaction() as tx:
+            rule_sets.set_default(tx, world.user_id, "# Rules v2\n- Be kind.\n")
+        first = await call(session, "list_cards")
+        second = await call(session, "list_cards")
+    assert first["changes"] == {"rule_set": "updated", "since_version": 2}
+    assert "changes" not in second
+    assert "notifications" not in first
+
+
+async def test_plan_edit_pings_once_on_the_next_mcp_call(
+    running_app: FastAPI, db: Database, world: World, make_key: MakeKey
+) -> None:
+    raw, _ = make_key()
+    async with connect(running_app, raw) as session:
+        await call(session, "get_plan")
+        await call(session, "get_rule_set")
+        with db.transaction() as tx:
+            plans.save_plan(tx, world.board_id, world.actor_id, "# Plan v2\n\n## Work\nDo it.\n", "Rewrite", [])
+        first = await call(session, "list_cards")
+        second = await call(session, "list_cards")
+    assert first["changes"]["plan"] == "updated"
+    assert first["changes"]["since_version"] == 2
+    assert first["notifications"]["plan_updated"] is True
+    assert "changes" not in second
+    assert "notifications" not in second

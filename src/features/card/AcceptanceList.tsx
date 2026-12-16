@@ -38,14 +38,14 @@ export function AcceptanceList({
       <div className="rows">
         {sorted.length === 0 && <div className="row text-subtle">No criteria yet.</div>}
         {sorted.map((item, idx) => (
-          <div key={item.id} className="row">
+          <div key={item.id} className="row !flex-wrap">
             <button
               type="button"
               role="checkbox"
               aria-checked={item.done}
               aria-label={`${item.done ? 'Untick' : 'Tick'} criterion ${idx + 1}`}
               onClick={() => update(item.id, { done: !item.done })}
-              className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border ${
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-[8px] border md:h-[18px] md:w-[18px] md:rounded-[5px] ${
                 item.done ? 'border-brand bg-brand text-primary-fg' : 'border-subtle bg-surface'
               }`}
             >
@@ -56,34 +56,36 @@ export function AcceptanceList({
               onChange={(e) => update(item.id, { text: e.target.value })}
               onBlur={(e) => !e.target.value.trim() && onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
               aria-label={`Criterion ${idx + 1}`}
-              className={`min-w-0 flex-1 bg-transparent text-[13px] outline-none ${item.done ? 'text-subtle line-through' : 'text-foreground'}`}
+              className={`min-w-[8rem] flex-1 bg-transparent text-[13px] outline-none ${item.done ? 'text-subtle line-through' : 'text-foreground'}`}
             />
-            <button
-              type="button"
-              aria-label={`Move criterion ${idx + 1} up`}
-              disabled={idx === 0}
-              onClick={() => move(idx, idx - 1)}
-              className="row-x disabled:opacity-20"
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label={`Move criterion ${idx + 1} down`}
-              disabled={idx === sorted.length - 1}
-              onClick={() => move(idx, idx + 1)}
-              className="row-x disabled:opacity-20"
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label={`Remove criterion ${idx + 1}`}
-              className="row-x"
-              onClick={() => onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <div className="ml-auto flex shrink-0">
+              <button
+                type="button"
+                aria-label={`Move criterion ${idx + 1} up`}
+                disabled={idx === 0}
+                onClick={() => move(idx, idx - 1)}
+                className="row-x disabled:opacity-20"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Move criterion ${idx + 1} down`}
+                disabled={idx === sorted.length - 1}
+                onClick={() => move(idx, idx + 1)}
+                className="row-x disabled:opacity-20"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove criterion ${idx + 1}`}
+                className="row-x"
+                onClick={() => onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         ))}
       </div>

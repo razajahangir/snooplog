@@ -10,7 +10,7 @@ import { LANES, type Card, type LaneId } from '../../types'
 import { getCardInfo } from './cardInfo'
 
 const PAGE_SIZE = 8
-const COLS = 'md:grid-cols-[minmax(0,1fr)_140px_170px_180px]'
+const COLS = 'lg:grid-cols-[minmax(0,1fr)_140px_170px_180px]'
 
 function pageWindow(current: number, total: number): (number | '…')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
@@ -70,7 +70,12 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
     <div className="min-w-0 flex-1 overflow-y-auto px-4 pt-3 pb-24 md:px-6">
       <div className="mx-auto max-w-[1100px]">
         {/* One tab per status */}
-        <div ref={tabsRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Card status">
+        <div
+          ref={tabsRef}
+          className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:pr-0 sm:[mask-image:none]"
+          role="tablist"
+          aria-label="Card status"
+        >
           {LANES.map((lane) => {
             const active = lane.id === tab
             return (
@@ -80,7 +85,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
                 role="tab"
                 aria-selected={active}
                 onClick={() => selectTab(lane.id)}
-                className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13.5px] transition-colors ${
+                className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13.5px] transition-colors ${
                   active
                     ? 'border-foreground font-semibold text-foreground'
                     : 'border-transparent font-medium text-muted hover:text-foreground'
@@ -125,7 +130,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
               setAdding(true)
               setTitle('')
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-foreground hover:bg-hover"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-hover md:h-8 md:text-[12px]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add card
@@ -159,7 +164,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
 
         <div className="mt-3 overflow-hidden rounded-[12px] border border-line bg-surface" role="tabpanel">
           <div
-            className={`hidden gap-4 border-b border-line bg-bubble px-4 py-2 text-[12px] font-medium text-muted md:grid ${COLS}`}
+            className={`hidden gap-4 border-b border-line bg-bubble px-4 py-2 text-[12px] font-medium text-muted lg:grid ${COLS}`}
           >
             <span>Task</span>
             <span>Status</span>
@@ -175,65 +180,65 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
             return (
               <div
                 key={card.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`${prettyKey(card.key)} ${card.title}`}
                 onClick={() => {
                   setFocused(card.id)
                   onOpen(card.id)
                 }}
-                onFocus={() => setFocused(card.id)}
-                onKeyDown={(e) => {
-                  if (e.target === e.currentTarget && e.key === 'Enter') onOpen(card.id)
-                }}
-                className={`flex cursor-pointer flex-col justify-center gap-2 border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-hover md:grid md:items-center md:gap-4 ${COLS} ${
+                className={`flex cursor-pointer flex-col justify-center gap-3 border-b border-line px-4 py-3.5 last:border-b-0 hover:bg-hover lg:grid lg:items-center lg:gap-4 lg:py-2.5 ${COLS} ${
                   focusedId === card.id ? 'bg-hover' : ''
                 }`}
               >
-                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2">
-                  <span className="font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
-                  <p className="flex min-w-0 items-baseline gap-2">
-                    <span className={`min-w-0 truncate text-[14px] ${done ? 'text-muted' : 'text-foreground'}`}>
-                      {card.title}
-                    </span>
+                <button
+                  type="button"
+                  onFocus={() => setFocused(card.id)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setFocused(card.id)
+                    onOpen(card.id)
+                  }}
+                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-[6px] text-left"
+                >
+                  <span className="pt-0.5 font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
+                  <div className="min-w-0">
+                    <p className={`text-[14px] leading-snug break-words ${done ? 'text-muted' : 'text-foreground'}`}>{card.title}</p>
                     {mod && (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[12px] text-subtle" title={`Module: ${mod.name}`}>
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-subtle" title={`Module: ${mod.name}`}>
                         <ModuleDot module={mod} />
-                        <span className="max-w-[8rem] truncate">{mod.name}</span>
-                      </span>
+                        <span className="truncate">{mod.name}</span>
+                      </p>
                     )}
-                  </p>
-                  {state && (
-                    <p
-                      className={`col-start-2 mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] ${
-                        state.kind === 'blocker' ? 'text-foreground' : 'text-subtle'
-                      }`}
-                    >
-                      {state.kind === 'blocker' && (
-                        <>
-                          <span className="shrink-0 rounded-full bg-danger-soft px-2 py-[1px] text-[11px] font-medium text-danger">
-                            Blocker
-                          </span>
-                          <span className="truncate">{state.text}</span>
-                        </>
-                      )}
-                      {state.kind === 'waiting' && (
-                        <>
-                          <Lock className="h-3 w-3 shrink-0" />
-                          <span className="truncate">Waiting on {state.keys.join(', ')}</span>
-                        </>
-                      )}
-                      {state.kind === 'branch' && (
-                        <>
-                          <GitBranch className="h-3 w-3 shrink-0" />
-                          <span className="truncate font-mono text-[11px]">{state.branch}</span>
-                        </>
-                      )}
-                    </p>
-                  )}
-                </div>
+                    {state && (
+                      <p
+                        className={`mt-1.5 flex min-w-0 items-center gap-1.5 text-[12px] ${
+                          state.kind === 'blocker' ? 'text-foreground' : 'text-subtle'
+                        }`}
+                      >
+                        {state.kind === 'blocker' && (
+                          <>
+                            <span className="shrink-0 rounded-full bg-danger-soft px-2 py-[1px] text-[11px] font-medium text-danger">
+                              Blocker
+                            </span>
+                            <span className="truncate">{state.text}</span>
+                          </>
+                        )}
+                        {state.kind === 'waiting' && (
+                          <>
+                            <Lock className="h-3 w-3 shrink-0" />
+                            <span className="truncate">Waiting on {state.keys.join(', ')}</span>
+                          </>
+                        )}
+                        {state.kind === 'branch' && (
+                          <>
+                            <GitBranch className="h-3 w-3 shrink-0" />
+                            <span className="truncate font-mono text-[11px]">{state.branch}</span>
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                </button>
 
-                <div className="flex flex-wrap items-center gap-2 md:contents">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:contents">
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <span
                       className="pointer-events-none absolute top-1/2 left-3 h-2 w-2 -translate-y-1/2 rounded-full"
@@ -243,7 +248,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
                       value={card.laneId}
                       aria-label={`Status of ${prettyKey(card.key)}`}
                       onChange={(e) => void moveCard(card.id, e.target.value as LaneId, 0)}
-                      className="field field-pill w-[132px]"
+                      className="field field-pill w-full max-w-full lg:w-[132px]"
                       style={{ paddingLeft: 28 }}
                     >
                       {LANES.map((l) => (
@@ -293,7 +298,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
               type="button"
               disabled={current === 1}
               onClick={() => setPage(current - 1)}
-              className="inline-flex h-9 items-center gap-1 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-foreground hover:bg-hover disabled:opacity-50 disabled:hover:bg-surface"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-foreground hover:bg-hover disabled:opacity-50 disabled:hover:bg-surface md:h-9"
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Previous</span>
@@ -310,7 +315,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
                     type="button"
                     aria-current={p === current ? 'page' : undefined}
                     onClick={() => setPage(p)}
-                    className={`h-9 min-w-9 rounded-[10px] border px-2 font-mono text-[13px] ${
+                    className={`h-11 min-w-11 rounded-[10px] border px-2 font-mono text-[13px] md:h-9 md:min-w-9 ${
                       p === current
                         ? 'border-primary bg-primary text-primary-fg'
                         : 'border-line bg-surface text-foreground hover:bg-hover'
@@ -325,7 +330,7 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
               type="button"
               disabled={current === pages}
               onClick={() => setPage(current + 1)}
-              className="inline-flex h-9 items-center gap-1 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-foreground hover:bg-hover disabled:opacity-50 disabled:hover:bg-surface"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-foreground hover:bg-hover disabled:opacity-50 disabled:hover:bg-surface md:h-9"
             >
               <span className="hidden sm:inline">Next</span>
               <ChevronRight className="h-4 w-4" />

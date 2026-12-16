@@ -7,7 +7,8 @@ import string
 
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
-from app.models import Actor, AgentNotifications, ApiKey, AppError, Comment, CreatedKey
+from app.models import Actor, AgentChanges, AgentNotifications, ApiKey, AppError, Comment, CreatedKey
+from app.services import rule_sets as rule_sets_service
 from app.services.cards import row_to_comment
 
 KEY_ALPHABET = string.ascii_letters + string.digits
@@ -114,20 +115,39 @@ def find_active_key(tx: Tx, raw: str) -> ApiKey:
     return _to_key(tx, row)
 
 
-def notifications_for(tx: Tx, key: ApiKey) -> AgentNotifications | None:
-    """What this key has not seen yet: new comments on the card it holds, and a newer plan version.
+def notifications_for(tx: Tx, key: ApiKey) -> tuple[AgentNotifications | None, AgentChanges | None]:
+    """Side-band for the next MCP reply: unread comments, plus a one-shot plan/rule-set ping.
 
-    Delivering the comments counts as reading them, so each comment is announced once.
-    `plan_updated` stays until the agent reads the plan (`mark_plan_seen`).
+    Delivering comments moves the comment cursor. Delivering `changes` moves the plan/rule-set
+    cursors so the same generation is not announced again (the agent should then call get_plan
+    or get_rule_set). `get_plan` / `get_rule_set` also advance those cursors, so a fetch does
+    not also ping.
     """
     card_id = _claimed_card_id(tx, key)
     comments = _unread_comments(tx, key, card_id) if card_id else []
-    plan_updated = _latest_plan_version(tx, key.board_id) > _plan_version_seen(tx, key.id)
-    if not comments and not plan_updated:
-        return None
+    latest_plan = _latest_plan_version(tx, key.board_id)
+    seen_plan = _plan_version_seen(tx, key.id)
+    latest_rules = rule_sets_service.version_for_board(tx, key.board_id)
+    seen_rules = _rule_set_version_seen(tx, key.id)
+    plan_updated = latest_plan > seen_plan
+    rules_updated = latest_rules > seen_rules
+    if plan_updated:
+        mark_plan_seen(tx, key.id, latest_plan)
+    if rules_updated:
+        mark_rule_set_seen(tx, key.id, latest_rules)
     if card_id and comments:
         mark_comments_read(tx, key.id, card_id, comments[-1].id)
-    return AgentNotifications(comments=comments, plan_updated=plan_updated)
+    notes = None
+    if comments or plan_updated:
+        notes = AgentNotifications(comments=comments, plan_updated=plan_updated)
+    changes = None
+    if plan_updated or rules_updated:
+        changes = AgentChanges(
+            rule_set="updated" if rules_updated else None,
+            plan="updated" if plan_updated else None,
+            since_version=latest_plan if plan_updated else latest_rules,
+        )
+    return notes, changes
 
 
 def mark_comments_read(tx: Tx, key_id: str, card_id: str, comment_id: str) -> None:
@@ -145,6 +165,16 @@ def mark_plan_seen(tx: Tx, key_id: str, version: int) -> None:
         """INSERT INTO read_cursors (api_key_id, card_id, last_plan_version) VALUES (:k, NULL, :v)
            ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE
            SET last_plan_version = max(last_plan_version, :v)""",
+        k=key_id, v=version,
+    )  # fmt: skip
+
+
+def mark_rule_set_seen(tx: Tx, key_id: str, version: int) -> None:
+    """Record that this key has been told about (or has read) rule-set generation `version`."""
+    tx.run(
+        """INSERT INTO read_cursors (api_key_id, card_id, last_rule_set_version) VALUES (:k, NULL, :v)
+           ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE
+           SET last_rule_set_version = max(last_rule_set_version, :v)""",
         k=key_id, v=version,
     )  # fmt: skip
 
@@ -182,7 +212,14 @@ def _latest_plan_version(tx: Tx, board_id: str) -> int:
 
 def _plan_version_seen(tx: Tx, key_id: str) -> int:
     row = tx.one("SELECT last_plan_version AS v FROM read_cursors WHERE api_key_id = :k AND card_id IS NULL", k=key_id)
-    return int(row["v"]) if row else 0
+    return int(row["v"]) if row and row["v"] is not None else 0
+
+
+def _rule_set_version_seen(tx: Tx, key_id: str) -> int:
+    row = tx.one(
+        "SELECT last_rule_set_version AS v FROM read_cursors WHERE api_key_id = :k AND card_id IS NULL", k=key_id
+    )
+    return int(row["v"]) if row and row["v"] is not None else 0
 
 
 def _to_key(tx: Tx, row: Row) -> ApiKey:

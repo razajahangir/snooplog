@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { brand } from '../brand'
 
-export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
+export function LogoMark({ className = 'h-7 w-7', animate = true }: { className?: string; animate?: boolean }) {
   const uid = useId().replace(/:/g, '')
   const bgId = `${uid}-bg`
   const auraId = `${uid}-aura`
@@ -11,7 +11,11 @@ export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
 
   return (
     <span
-      className={`group/logo inline-grid shrink-0 place-items-center transition-transform duration-200 hover:scale-[1.03] motion-reduce:transition-none ${className}`}
+      className={`inline-grid shrink-0 place-items-center ${
+        animate
+          ? 'group/logo transition-transform duration-200 hover:scale-[1.03] motion-reduce:transition-none'
+          : ''
+      } ${className}`}
     >
       <svg
         viewBox="0 0 32 32"

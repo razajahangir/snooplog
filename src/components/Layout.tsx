@@ -13,12 +13,12 @@ import {
   Plus,
   Search,
   Settings,
-  SquarePen,
 } from 'lucide-react'
 import { brand } from '../brand'
-import { applyBoardChrome, getTheme, useTheme } from '../themes'
+import { applyBoardChrome, defaultTheme } from '../themes'
 import { connectionLabel, isKeyConnected } from '../lib/connection'
 import { AccountMenu } from './AccountMenu'
+import { GlassPanel } from './GlassPanel'
 import { Logo, LogoMark } from './Logo'
 import { CommandPalette } from './CommandPalette'
 import { Toasts } from './Toasts'
@@ -39,11 +39,37 @@ const nav = [
 ]
 
 const itemClass = (isActive: boolean) =>
-  `flex h-10 items-center gap-2.5 rounded-[10px] border px-2.5 text-[13px] transition-colors md:h-9 ${
+  `flex min-h-11 items-center gap-2.5 rounded-full px-2.5 text-[13px] transition-colors md:min-h-0 md:h-9 ${
     isActive
-      ? 'border-line bg-surface font-semibold text-foreground'
-      : 'border-transparent text-muted hover:bg-hover hover:text-foreground'
+      ? 'bg-white/45 font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
+      : 'text-muted hover:bg-white/20 hover:text-foreground'
   }`
+
+function SidebarLogoToggle({
+  onClick,
+  label,
+}: {
+  onClick: () => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={`${label} ([)`}
+      className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-[10px] transition-colors hover:bg-hover md:h-9 md:w-9"
+    >
+      <PanelLeft
+        aria-hidden
+        className="pointer-events-none absolute h-[18px] w-[18px] text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+      />
+      <span className="relative z-[1] transition-opacity duration-150 group-hover:opacity-20 group-focus-visible:opacity-20">
+        <LogoMark animate={false} className="pointer-events-none h-7 w-7" />
+      </span>
+    </button>
+  )
+}
 
 const sectionLabel = 'mb-2 px-2.5 text-[12px] font-medium text-subtle'
 
@@ -69,24 +95,22 @@ export function Layout() {
   const focused = useApp((s) => s.focusedCardId)
   const watchBoard = useApp((s) => s.watchBoard)
   const board = boards.find((b) => b.id === boardId)
-  const { theme: appTheme } = useTheme()
   // Follow the open board's live trail; leaving the board (or signing out) closes the stream.
   useEffect(() => {
     if (!ready) return
     watchBoard(boardId ?? null)
   }, [ready, boardId, watchBoard])
-  const boardThemeId = board?.themeId
   const boardImage = board?.backgroundImage ?? null
   useLayoutEffect(() => {
     const root = document.documentElement
     if (boardId) root.dataset.boardChrome = '1'
     else delete root.dataset.boardChrome
-    applyBoardChrome(boardId ? getTheme(boardThemeId ?? null) : appTheme, boardId ? boardImage : null)
+    applyBoardChrome(defaultTheme, boardId ? boardImage : null)
     return () => {
       delete root.dataset.boardChrome
-      applyBoardChrome(appTheme, null)
+      applyBoardChrome(defaultTheme, null)
     }
-  }, [appTheme, boardId, boardImage, boardThemeId])
+  }, [boardId, boardImage])
   // Re-evaluated every 30s: "connected" means a key was used in the last 5 minutes.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -213,7 +237,7 @@ export function Layout() {
       )}
 
       <div className="mt-auto pt-5">
-        <div className="rounded-[12px] border border-line bg-surface p-3">
+        <div className="rounded-[16px] border border-white/30 bg-white/25 p-3">
           <p className="flex items-center gap-2 text-[12px] font-medium text-foreground">
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${
@@ -243,17 +267,17 @@ export function Layout() {
   )
 
   return (
-    <div className="flex min-h-svh">
+    <div className="flex h-svh w-full overflow-hidden">
       <aside
         aria-label="Sidebar navigation"
-        className={`sticky top-0 z-20 hidden h-svh shrink-0 flex-col overflow-hidden border-r border-line bg-panel transition-[width] duration-200 ease-out md:flex ${
+        className={`hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/45 bg-white/32 backdrop-blur-[24px] saturate-[1.2] transition-[width] duration-200 ease-out md:flex ${
           sidebarOpen ? 'w-[232px]' : 'w-[52px]'
         }`}
       >
         {sidebarOpen ? (
           <div className="flex h-full w-[232px] shrink-0 flex-col">
-            <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-line px-3">
-              <NavLink to="/" end className="rounded-[10px] px-1.5 py-1 transition-colors hover:bg-hover">
+            <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
+              <NavLink to="/" end className="rounded-[10px] px-1.5 py-1 transition-colors hover:bg-white/25">
                 <Logo />
               </NavLink>
               <button
@@ -261,7 +285,7 @@ export function Layout() {
                 onClick={toggleSidebar}
                 aria-label="Close sidebar"
                 title="Close sidebar ([)"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-foreground"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-white/25 hover:text-foreground md:h-8 md:w-8"
               >
                 <PanelLeft className="h-[18px] w-[18px]" />
               </button>
@@ -270,7 +294,7 @@ export function Layout() {
               <NavLink
                 to="/"
                 end
-                className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
+                className="flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-white/20 md:h-10 md:min-h-0"
               >
                 <ArrowLeft className="h-4 w-4 shrink-0" />
                 Back to boards
@@ -281,18 +305,7 @@ export function Layout() {
         ) : (
           <div className="flex h-full w-[52px] shrink-0 flex-col items-center">
             <div className="flex h-[52px] shrink-0 items-center justify-center">
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                aria-label="Open sidebar"
-                title="Open sidebar ([)"
-                className="group relative grid h-9 w-9 place-items-center rounded-[10px] transition-colors hover:bg-hover"
-              >
-                <span className="transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
-                  <LogoMark className="h-7 w-7" />
-                </span>
-                <PanelLeft className="absolute h-[18px] w-[18px] text-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-              </button>
+              <SidebarLogoToggle onClick={toggleSidebar} label="Open sidebar" />
             </div>
 
             <div className="flex flex-1 flex-col items-center gap-1 py-2">
@@ -302,8 +315,8 @@ export function Layout() {
                 aria-label={boardId ? 'Back to boards' : 'All boards'}
                 title={boardId ? 'Back to boards' : 'All boards'}
                 className={({ isActive }) =>
-                  `grid h-9 w-9 place-items-center rounded-[10px] transition-colors ${
-                    isActive ? 'bg-hover text-foreground' : 'text-muted hover:bg-hover hover:text-foreground'
+                  `grid h-11 w-11 place-items-center rounded-full transition-colors ${
+                    isActive ? 'bg-white/45 text-foreground' : 'text-muted hover:bg-white/20 hover:text-foreground'
                   }`
                 }
               >
@@ -311,30 +324,8 @@ export function Layout() {
               </NavLink>
 
               {boardId && (
-                <button
-                  type="button"
-                  onClick={() => setNewOpen(true)}
-                  aria-label="New card"
-                  title="New card (N)"
-                  className="grid h-9 w-9 place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-foreground"
-                >
-                  <SquarePen className="h-[17px] w-[17px]" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setPalette(true)}
-                aria-label="Search"
-                title="Search (⌘K)"
-                className="grid h-9 w-9 place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-foreground"
-              >
-                <Search className="h-[17px] w-[17px]" />
-              </button>
-
-              {boardId && (
                 <>
-                  <div className="my-1.5 h-px w-6 bg-line" />
+                  <div className="my-1.5 h-px w-6 bg-white/35" />
                   {nav.map((item) => {
                     const Icon = item.icon
                     return (
@@ -345,10 +336,10 @@ export function Layout() {
                         aria-label={item.label}
                         title={item.label}
                         className={({ isActive }) =>
-                          `grid h-9 w-9 place-items-center rounded-[10px] transition-colors ${
+                          `grid h-11 w-11 place-items-center rounded-full transition-colors ${
                             isActive
-                              ? 'bg-hover text-foreground'
-                              : 'text-muted hover:bg-hover hover:text-foreground'
+                              ? 'bg-white/45 text-foreground'
+                              : 'text-muted hover:bg-white/20 hover:text-foreground'
                           }`
                         }
                       >
@@ -365,7 +356,7 @@ export function Layout() {
                 to={boardId ? `/b/${boardId}/settings` : '/'}
                 title={connectionLabel(boardId ? boardAgents : allAgents)}
                 aria-label="Agent status"
-                className="grid h-9 w-9 place-items-center rounded-[10px] transition-colors hover:bg-hover"
+                className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-white/20"
               >
                 <span
                   className={`h-2.5 w-2.5 rounded-full ${
@@ -384,26 +375,97 @@ export function Layout() {
         )}
       </aside>
 
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-white/40 bg-white/24 backdrop-blur-[20px] saturate-[1.18]">
+          <header className="flex min-h-[56px] items-center gap-2 px-3 py-1 md:h-[52px] md:min-h-0 md:gap-2.5 md:px-5 md:py-0">
+            <div className="shrink-0 md:hidden">
+              <SidebarLogoToggle onClick={() => setMenuOpen(true)} label="Open sidebar" />
+            </div>
+
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="truncate text-[15px] font-medium sm:text-[16px]">
+                {board?.name ?? brand.name}
+              </p>
+            </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setPalette(true)}
+                aria-label="Search or jump to"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/35 text-[12px] text-subtle transition-colors hover:bg-white/50 md:flex md:h-8 md:w-auto md:items-center md:gap-2 md:px-3 lg:min-w-[210px]"
+              >
+                <Search className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden lg:inline">Search or jump to…</span>
+                <kbd className="ml-auto hidden font-mono text-[11px] sm:inline">⌘K</kbd>
+              </button>
+
+              {boardId && (
+                <button
+                  type="button"
+                  onClick={() => setNewOpen(true)}
+                  aria-label="New card"
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-fg transition-opacity hover:opacity-90 md:h-8 sm:px-3"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">New card</span>
+                </button>
+              )}
+
+              <AccountMenu />
+            </div>
+          </header>
+
+          {boardId && (
+            <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pr-7 pb-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:hidden">
+              {nav.map((item) => (
+                <NavLink
+                  key={item.label}
+                  to={item.to ? `/b/${boardId}/${item.to}` : `/b/${boardId}`}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-[13px] transition-colors ${
+                      isActive
+                        ? 'bg-white/55 font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]'
+                        : 'text-muted hover:bg-white/25'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </div>
+
+        <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${onBoard ? 'p-0' : 'px-3.5 py-5 md:px-8 md:py-6'}`}>
+          <ErrorBoundary key={loc.pathname}>
+            {boardId && ready && !board ? <NotFound what="board" /> : <Outlet />}
+          </ErrorBoundary>
+        </main>
+      </div>
+
       <AnimatePresence>
         {menuOpen && (
           <div className="fixed inset-0 z-40 md:hidden">
             <motion.button
               type="button"
               aria-label="Close navigation"
-              className="absolute inset-0 bg-foreground/40"
+              className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMenuOpen(false)}
             />
             <motion.aside
-              className="drawer-glass relative flex h-full w-[272px] max-w-[82vw] flex-col"
+              className="relative flex h-full w-[272px] max-w-[82vw] flex-col p-2.5"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
             >
-              <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-line px-3">
+              <GlassPanel modal className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-[26px]">
+              <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-line/70 px-3">
                 <NavLink to="/" end onClick={() => setMenuOpen(false)} className="rounded-[10px] px-1.5 py-1">
                   <Logo />
                 </NavLink>
@@ -411,7 +473,7 @@ export function Layout() {
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close sidebar"
-                  className="grid h-8 w-8 place-items-center rounded-[10px] text-muted hover:bg-hover hover:text-foreground"
+                  className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-hover hover:text-foreground"
                 >
                   <PanelLeft className="h-[18px] w-[18px]" />
                 </button>
@@ -421,96 +483,18 @@ export function Layout() {
                   to="/"
                   end
                   onClick={() => setMenuOpen(false)}
-                  className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
+                  className="flex min-h-11 shrink-0 items-center gap-2 border-b border-line/70 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" />
                   Back to boards
                 </NavLink>
               )}
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 pt-3 pb-4">{sidebarContent}</div>
+              </GlassPanel>
             </motion.aside>
           </div>
         )}
       </AnimatePresence>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-panel px-3 md:gap-2.5 md:px-5">
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open sidebar"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-hover hover:text-foreground md:hidden"
-          >
-            <PanelLeft className="h-[18px] w-[18px]" />
-          </button>
-
-          <NavLink
-            to="/"
-            className="shrink-0 md:hidden"
-            aria-label="Boards"
-          >
-            <Logo compact />
-          </NavLink>
-
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-[15px] font-medium sm:text-[16px]">
-              {board?.name ?? brand.name}
-            </p>
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setPalette(true)}
-              aria-label="Search or jump to"
-              className="flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-[12px] text-subtle transition-colors hover:bg-hover sm:px-3 lg:min-w-[210px]"
-            >
-              <Search className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden lg:inline">Search or jump to…</span>
-              <kbd className="ml-auto hidden font-mono text-[11px] sm:inline">⌘K</kbd>
-            </button>
-
-            {boardId && (
-              <button
-                type="button"
-                onClick={() => setNewOpen(true)}
-                aria-label="New card"
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-2.5 text-[12px] font-medium text-primary-fg transition-opacity hover:opacity-90 sm:px-3"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">New card</span>
-              </button>
-            )}
-
-            <AccountMenu />
-          </div>
-        </header>
-
-        {boardId && (
-          <nav className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:hidden">
-            {nav.map((item) => (
-              <NavLink
-                key={item.label}
-                to={item.to ? `/b/${boardId}/${item.to}` : `/b/${boardId}`}
-                end={item.end}
-                className={({ isActive }) =>
-                  `shrink-0 rounded-full px-3 py-1 text-[12px] transition-colors ${
-                    isActive ? 'bg-primary font-medium text-primary-fg' : 'bg-bubble text-muted'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
-
-        <main className={`min-w-0 flex-1 ${onBoard ? 'p-0' : 'px-3.5 py-5 md:px-8 md:py-6'}`}>
-          <ErrorBoundary key={loc.pathname}>
-            {boardId && ready && !board ? <NotFound what="board" /> : <Outlet />}
-          </ErrorBoundary>
-        </main>
-      </div>
 
       <CommandPalette />
       <Toasts />
@@ -525,19 +509,32 @@ export function Layout() {
             setNewOpen(false)
           }}
         >
+          <label htmlFor="new-card-title" className="mb-1.5 block text-[12px] font-medium text-muted">
+            Title
+          </label>
           <input
+            id="new-card-title"
             autoFocus
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="What should we sniff out?"
-            className="field mb-3"
+            className="field mb-5"
           />
-          <button
-            type="submit"
-            className="w-full rounded-[12px] bg-primary py-2.5 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90"
-          >
-            Add to Backlog
-          </button>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setNewOpen(false)}
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-white/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-white/80 hover:text-foreground sm:min-w-[96px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90 sm:min-w-[140px]"
+            >
+              Add to Backlog
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

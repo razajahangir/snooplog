@@ -33,4 +33,4 @@ claude mcp add --transport http snooplog http://localhost:8000/mcp \
 
 Tools: `get_rule_set`, `get_plan`, `save_plan`, `get_plan_changes`, `create_cards`, `list_cards`, `get_card`,
 `claim_card`, `set_status`, `update_card`, `delete_card`, `add_comment`, `get_recent_comments`. Every reply is
-`{ data, notifications? }`.
+`{ data, notifications?, changes? }`. `changes` is a one-shot ping after a plan or rule-set write (`get_plan` / `get_rule_set` to sync).

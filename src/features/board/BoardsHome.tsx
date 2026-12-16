@@ -5,7 +5,6 @@ import { brand } from '../../brand'
 import { EmptyState } from '../../components/EmptyState'
 import { Modal } from '../../components/Modal'
 import { BOARD_BACKGROUNDS, LANES, type BoardBackground } from '../../types'
-import { getTheme } from '../../themes'
 import { connectedAgents, connectionLabel } from '../../lib/connection'
 import { useApp } from '../../store/app'
 
@@ -40,7 +39,7 @@ export function BoardsHome() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[12px] font-medium text-primary-fg hover:opacity-90"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90"
           >
             <Plus className="h-3.5 w-3.5" />
             New board
@@ -61,7 +60,7 @@ export function BoardsHome() {
           action={
             <button
               type="button"
-              className="rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-primary-fg"
+              className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg"
               onClick={() => setOpen(true)}
             >
               New board
@@ -84,9 +83,7 @@ export function BoardsHome() {
                   data-bg={b.background}
                   className="relative h-24 border-b border-line bg-cover bg-center"
                   style={
-                    getTheme(b.themeId).image && b.backgroundImage
-                      ? { backgroundImage: `url("${b.backgroundImage}")` }
-                      : undefined
+                    b.backgroundImage ? { backgroundImage: `url("${b.backgroundImage}")` } : undefined
                   }
                 >
                   <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-0.5 text-[11px] text-muted">
@@ -96,7 +93,7 @@ export function BoardsHome() {
                 </div>
                 <div className="p-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="font-serif text-[18px] leading-tight font-medium text-foreground">{b.name}</p>
+                    <p className="min-w-0 truncate font-serif text-[18px] leading-tight font-medium text-foreground">{b.name}</p>
                     <span className="font-mono text-[11px] text-subtle">{bc.length} cards</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -134,7 +131,7 @@ export function BoardsHome() {
           <button
             type="button"
             onClick={() => setShowArchived((v) => !v)}
-            className="text-[12px] font-medium text-muted hover:text-foreground"
+            className="inline-flex min-h-11 items-center text-[13px] font-medium text-muted hover:text-foreground"
           >
             {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
           </button>
@@ -152,7 +149,7 @@ export function BoardsHome() {
                   <button
                     type="button"
                     onClick={() => void archiveBoard(b.id, false).catch(() => {})}
-                    className="shrink-0 rounded-full border border-line px-3 py-1 text-[12px] text-muted hover:bg-hover hover:text-foreground"
+                    className="inline-flex h-11 shrink-0 items-center rounded-full border border-line px-3 text-[12px] text-muted hover:bg-hover hover:text-foreground"
                   >
                     Restore
                   </button>
@@ -184,7 +181,7 @@ export function BoardsHome() {
           }}
         >
           <div>
-            <label htmlFor="board-name" className="mb-1 block text-[12px] text-muted">
+            <label htmlFor="board-name" className="mb-1.5 block text-[12px] font-medium text-muted">
               Board name
             </label>
             <input
@@ -197,7 +194,7 @@ export function BoardsHome() {
             />
           </div>
           <div>
-            <span className="mb-2 block text-[12px] text-muted">Background wash</span>
+            <span className="mb-2 block text-[12px] font-medium text-muted">Background wash</span>
             <div className="flex gap-2.5">
               {BOARD_BACKGROUNDS.map((id) => (
                 <button
@@ -205,7 +202,7 @@ export function BoardsHome() {
                   type="button"
                   data-bg={id}
                   onClick={() => setBg(id)}
-                  className={`h-10 w-10 rounded-full border transition-transform ${
+                  className={`h-11 w-11 rounded-full border transition-transform ${
                     bg === id ? 'border-brand ring-2 ring-brand' : 'border-line hover:border-subtle'
                   }`}
                   aria-label={id}
@@ -213,13 +210,22 @@ export function BoardsHome() {
               ))}
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-[12px] bg-primary py-2.5 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-60"
-          >
-            {busy ? 'Creating…' : 'Create board'}
-          </button>
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-white/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-white/80 hover:text-foreground sm:min-w-[96px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-60 sm:min-w-[140px]"
+            >
+              {busy ? 'Creating…' : 'Create board'}
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

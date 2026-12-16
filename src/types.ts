@@ -158,7 +158,7 @@ export type Board = {
   background: string
   /** Theme used while this board is open. */
   themeId: string
-  /** Background image for paper themes. Null when unset. */
+  /** Background image behind glass chrome. Null when unset. */
   backgroundImage: string | null
   allowBacklogToTodo: boolean
   gitRemote: string | null
@@ -235,10 +235,17 @@ export type AgentNotifications = {
   plan_updated: boolean
 }
 
+export type AgentChanges = {
+  rule_set?: 'updated'
+  plan?: 'updated'
+  since_version: number
+}
+
 /** Every agent-facing service function returns this. `notifications` is left out when there is nothing to say. */
 export type AgentResult<T> = {
   data: T
   notifications?: AgentNotifications
+  changes?: AgentChanges
 }
 
 export const LANES: { id: LaneId; name: string }[] = [

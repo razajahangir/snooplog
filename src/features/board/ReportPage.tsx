@@ -97,7 +97,7 @@ export function ReportPage() {
             ].map(({ key, module, list }) => {
               const d = list.filter((c) => c.laneId === 'done').length
               return (
-                <li key={key} className="grid grid-cols-[150px_minmax(0,1fr)_56px] items-center gap-3">
+                <li key={key} className="flex flex-col gap-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_56px] sm:items-center sm:gap-3 lg:grid-cols-[150px_minmax(0,1fr)_56px]">
                   {module ? (
                     <ModuleChip module={module} className="justify-self-start" />
                   ) : (
@@ -144,7 +144,7 @@ export function ReportPage() {
                       <span className="text-muted">{who?.name}</span>
                       <span className="ml-auto font-mono">{relativeTime(e.at)}</span>
                     </div>
-                    <p className="text-[13px] font-medium text-foreground">{e.summary}</p>
+                    <p className="text-[13px] font-medium break-words text-foreground">{e.summary}</p>
                     {e.reason && (
                       <p className="mt-1.5 rounded-[8px] bg-bubble px-2.5 py-1.5 text-[12px] text-muted">
                         <span className="font-medium text-foreground">Why: </span>
@@ -183,7 +183,7 @@ export function ReportPage() {
                     onClick={() => {
                       if (e.cardId) setParams({ card: e.cardId })
                     }}
-                    className="w-full rounded-[10px] px-2 py-1 text-left text-[13px] transition-colors hover:bg-hover"
+                    className="min-h-11 w-full rounded-[10px] px-2 py-2 text-left text-[13px] leading-snug break-words transition-colors hover:bg-hover"
                   >
                     <span className="font-medium text-foreground">{who?.name}</span>{' '}
                     <span className="text-muted">{e.summary}</span>

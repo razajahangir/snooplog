@@ -2,7 +2,9 @@
 
 from app.db import Tx, new_id, now
 from app.events import record_event
+from app.limits import COMMENT_BODY_MAX, require_max_chars
 from app.models import AppError, Comment, CommentKind
+from app.safe_input import require_safe_text
 from app.services.cards import get_card, move_card, row_to_comment
 
 
@@ -24,8 +26,12 @@ def list_board_comments(tx: Tx, board_id: str) -> list[Comment]:
 
 def add_comment(tx: Tx, card_id: str, actor_id: str, body: str, kind: CommentKind, reason: str | None) -> Comment:
     """Store a comment and its trail event. A blocker on an In progress card moves it to Blocked."""
+    require_max_chars(body, COMMENT_BODY_MAX, "Comment body")
+    require_safe_text(body, "Comment body")
     if kind != "decision":
         reason = None
+    elif reason:
+        require_safe_text(reason, "Comment reason")
     card = get_card(tx, card_id)
     comment_id = new_id()
     tx.run(

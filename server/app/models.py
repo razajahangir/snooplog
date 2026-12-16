@@ -3,10 +3,15 @@
 Field names are camelCase on the wire so they match src/types.ts exactly.
 """
 
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+
+from app.limits import CARD_DESCRIPTION_MAX, COMMENT_BODY_MAX, PLAN_MARKDOWN_MAX
+from app.safe_input import MAX_INPUT_DEPTH, check_safe_depth, check_safe_text
+
+SafeText = Annotated[str, AfterValidator(check_safe_text)]
 
 Status = Literal["backlog", "todo", "in_progress", "blocked", "review", "done"]
 CommentKind = Literal["message", "blocker", "decision"]
@@ -200,11 +205,35 @@ class CreatedKey(Api):
     raw: str
 
 
+class DefaultRuleSet(Api):
+    markdown: str
+    updated_at: str
+
+
+class BoardRuleSet(Api):
+    markdown: str
+    source: Literal["default", "board"]
+    uses_default: bool
+    install: str
+
+
+class RuleSetWrite(Api):
+    markdown: str | None = None
+
+
 class AgentNotifications(BaseModel):
     """Plain BaseModel on purpose: the contract spells it `plan_updated`, not camelCase."""
 
     comments: list[Comment]
     plan_updated: bool
+
+
+class AgentChanges(BaseModel):
+    """One-shot ping on the next MCP call after a plan or rule-set write. Omitted keys did not change."""
+
+    rule_set: Literal["updated"] | None = None
+    plan: Literal["updated"] | None = None
+    since_version: int
 
 
 # ---- Requests ------------------------------------------------------------------------------------
@@ -232,8 +261,8 @@ class ModuleCreate(Api):
 
 class CardCreate(Api):
     lane_id: Status = "backlog"
-    title: str = Field(min_length=1, max_length=300)
-    description: str = Field(default="", max_length=50_000)
+    title: Annotated[str, Field(min_length=1, max_length=300), AfterValidator(check_safe_text)]
+    description: Annotated[str, Field(default="", max_length=CARD_DESCRIPTION_MAX), AfterValidator(check_safe_text)]
     acceptance: list[AcceptanceItem] = []
     module_id: str | None = None
     links: list[CardLink] = []
@@ -241,21 +270,35 @@ class CardCreate(Api):
     branch: str | None = None
     position: float | None = None
 
+    @model_validator(mode="after")
+    def _reject_extreme_nesting(self) -> Self:
+        check_safe_depth(self.model_dump(), max_depth=MAX_INPUT_DEPTH, label="Card")
+        return self
+
 
 class CardPatch(Api):
-    title: str | None = None
-    description: str | None = None
+    title: Annotated[str | None, Field(default=None, max_length=300), AfterValidator(lambda v: check_safe_text(v) if v is not None else v)]
+    description: Annotated[
+        str | None,
+        Field(default=None, max_length=CARD_DESCRIPTION_MAX),
+        AfterValidator(lambda v: check_safe_text(v) if v is not None else v),
+    ]
     acceptance: list[AcceptanceItem] | None = None
     module_id: str | None = None
     links: list[CardLink] | None = None
     labels: list[Label] | None = None
     branch: str | None = None
 
+    @model_validator(mode="after")
+    def _reject_extreme_nesting(self) -> Self:
+        check_safe_depth(self.model_dump(exclude_unset=True), max_depth=MAX_INPUT_DEPTH, label="Card")
+        return self
+
 
 class MoveCard(Api):
     lane_id: Status
     index: int = 0
-    reason: str | None = None
+    reason: Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)] = None
 
 
 class ClaimCard(Api):
@@ -263,15 +306,20 @@ class ClaimCard(Api):
 
 
 class CommentCreate(Api):
-    body: str = Field(min_length=1, max_length=20_000)
+    body: Annotated[str, Field(min_length=1, max_length=COMMENT_BODY_MAX), AfterValidator(check_safe_text)]
     kind: CommentKind = "message"
-    reason: str | None = None
+    reason: Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)] = None
 
 
 class PlanVersionCreate(Api):
-    markdown: str = Field(max_length=500_000)
-    hint: str = ""
+    markdown: Annotated[str, Field(max_length=PLAN_MARKDOWN_MAX), AfterValidator(check_safe_text)]
+    hint: SafeText = ""
     stack: list[StackItem] = []
+
+    @model_validator(mode="after")
+    def _reject_extreme_nesting(self) -> Self:
+        check_safe_depth(self.model_dump(), max_depth=MAX_INPUT_DEPTH, label="Plan")
+        return self
 
 
 class KeyCreate(Api):
@@ -292,11 +340,16 @@ class NewAgentCard(BaseModel):
     """One card in `create_cards`. `module` and `labels` are names, because agents do not know ids."""
 
     plan_section_id: str
-    title: str
-    description: str = ""
-    module: str | None = None
+    title: Annotated[str, Field(min_length=1, max_length=300), AfterValidator(check_safe_text)]
+    description: Annotated[str, Field(default="", max_length=CARD_DESCRIPTION_MAX), AfterValidator(check_safe_text)]
+    module: Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)] = None
     labels: list[str] | None = None  # omitted: the card gets the key's own label scope
-    acceptance: list[str] = []
+    acceptance: list[SafeText] = []
+
+    @model_validator(mode="after")
+    def _reject_extreme_nesting(self) -> Self:
+        check_safe_depth(self.model_dump(), max_depth=MAX_INPUT_DEPTH, label="Card")
+        return self
 
 
 class CreatedCard(Api):

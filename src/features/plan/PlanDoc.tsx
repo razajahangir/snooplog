@@ -41,12 +41,12 @@ export function PlanDoc({
           <div
             key={i}
             data-v={g.v}
-            className={`relative rounded-r-[10px] border-l-[3px] py-2 pl-4 transition-opacity ${marked ? 'pr-14' : 'pr-3'} ${
+            className={`relative min-w-0 overflow-x-auto rounded-r-[10px] border-l-[3px] py-2 pl-3 pr-3 break-words sm:pl-4 ${marked ? 'pt-8 sm:pt-2 sm:pr-14' : ''} ${
               spotlight !== null && spotlight !== g.v ? 'opacity-30' : ''
             }`}
             style={marked ? { borderColor: c.bar, background: c.bg } : { borderColor: 'transparent' }}
           >
-            {marked && <VersionChip version={g.v} className="absolute top-2 right-2" />}
+            {marked && <VersionChip version={g.v} className="absolute top-1.5 right-2" />}
             <MiniMd text={g.lines.join('\n')} />
           </div>
         )

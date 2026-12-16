@@ -6,7 +6,7 @@ from fastapi import APIRouter, Header
 
 from app.auth import CurrentActor, CurrentUser, Transaction
 from app.db import now
-from app.models import Actor, Board, BoardCreate, BoardPatch, Module, ModuleCreate, TrailEvent
+from app.models import Actor, AppError, Board, BoardCreate, BoardPatch, Module, ModuleCreate, TrailEvent
 from app.services import boards
 
 router = APIRouter(prefix="/api", tags=["boards"])
@@ -32,16 +32,25 @@ def create_board(
 ) -> Board:
     """Send the same `Idempotency-Key` again and you get the first board back, not a second one."""
     if idempotency_key:
-        seen = tx.one(
-            "SELECT resource_id FROM idempotency_keys WHERE user_id = :u AND key = :k", u=user.id, k=idempotency_key
+        # Claim the key first so parallel creates cannot insert two boards for one key.
+        claimed = tx.run(
+            """INSERT OR IGNORE INTO idempotency_keys (user_id, key, resource_id, created_at)
+               VALUES (:u, :k, '', :c)""",
+            u=user.id, k=idempotency_key, c=now(),
         )
-        if seen:
-            return boards.get_board(tx, seen["resource_id"], user.id)
+        if claimed == 0:
+            seen = tx.one(
+                "SELECT resource_id FROM idempotency_keys WHERE user_id = :u AND key = :k",
+                u=user.id, k=idempotency_key,
+            )
+            if seen and seen["resource_id"]:
+                return boards.get_board(tx, seen["resource_id"], user.id)
+            raise AppError("conflict", "A board create with this Idempotency-Key is already in progress.", 409)
     board = boards.create_board(tx, user.id, actor.id, body.name, body.background)
     if idempotency_key:
         tx.run(
-            "INSERT INTO idempotency_keys (user_id, key, resource_id, created_at) VALUES (:u, :k, :r, :c)",
-            u=user.id, k=idempotency_key, r=board.id, c=now(),
+            "UPDATE idempotency_keys SET resource_id = :r WHERE user_id = :u AND key = :k",
+            u=user.id, k=idempotency_key, r=board.id,
         )  # fmt: skip
     return board
 

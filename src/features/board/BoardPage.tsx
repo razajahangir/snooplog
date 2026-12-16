@@ -27,7 +27,7 @@ export function BoardPage() {
 
   if (cards.length === 0) {
     return (
-      <div className="grid h-[calc(100svh-8rem)] place-items-center px-4 md:h-[calc(100svh-6rem)]">
+      <div className="grid h-full min-h-[320px] place-items-center px-4">
         <EmptyState
           title="Nothing to sniff yet"
           body="Add your first card, or ask your agent to create cards from the plan."
@@ -35,14 +35,14 @@ export function BoardPage() {
             <div className="mt-1 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
-                className="rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-primary-fg hover:opacity-90"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90"
                 onClick={() => void addCard(boardId, 'Set up project scaffolding', 'todo')}
               >
                 + Add first card
               </button>
               <button
                 type="button"
-                className="rounded-full border border-line bg-surface px-4 py-2 text-[13px] text-muted hover:bg-hover"
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover"
                 onClick={() => nav(`/b/${boardId}/plan`)}
               >
                 Open plan
@@ -55,7 +55,7 @@ export function BoardPage() {
   }
 
   return (
-    <div className="relative flex h-[calc(100svh-6.25rem)] flex-col md:h-[calc(100svh-3.35rem)]">
+    <div className="relative flex h-full min-h-0 flex-col">
       <ListView
         boardId={boardId}
         cards={cards}

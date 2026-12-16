@@ -5,6 +5,8 @@ import { relativeTime } from '../../lib/time'
 import { useParams } from 'react-router-dom'
 import { brand } from '../../brand'
 import { useApp } from '../../store/app'
+import { getDefaultRuleSet } from '../../services/ruleSets'
+import { DefaultRuleSetSection } from './RuleSetSection'
 
 const tabs = ['Cursor', 'Claude Code', 'Other'] as const
 
@@ -57,8 +59,10 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
         <p className="mt-1 text-[13px] text-muted">A key so an agent can work this board.</p>
       </div>
 
-      <section className="rounded-[16px] border border-line bg-surface p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      <DefaultRuleSetSection />
+
+      <section className="rounded-[16px] border border-line bg-surface p-4 md:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-subtle" />
             <h2 className="text-[14px] font-semibold">API keys</h2>
@@ -66,12 +70,12 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
           <button
             type="button"
             onClick={() => setNaming(true)}
-            className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-fg hover:opacity-90"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90 md:min-h-0 md:px-3.5 md:py-1.5 md:text-[12px]"
           >
             New key
           </button>
         </div>
-        <p className="mb-3 text-[12px] text-muted">
+        <p className="mb-4 text-[13px] leading-relaxed text-muted">
           One key per agent. Each key acts as its own agent, so the Trail shows who did what. The full key is shown once.
         </p>
 
@@ -110,7 +114,7 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
                   type="button"
                   aria-pressed={keyAll}
                   onClick={() => setKeyAll(true)}
-                  className={`rounded-full border px-3 py-1 ${keyAll ? 'border-brand bg-brand-soft font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'}`}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] md:min-h-0 md:py-1 md:text-[12px] ${keyAll ? 'border-brand bg-brand-soft font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'}`}
                 >
                   All labels
                 </button>
@@ -125,7 +129,7 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
                         setKeyAll(false)
                         setKeyLabels(on ? keyLabels.filter((x) => x !== lb.id) : [...keyLabels, lb.id])
                       }}
-                      className={`rounded-full border px-3 py-1 ${on ? 'border-brand bg-brand-soft font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'}`}
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] md:min-h-0 md:py-1 md:text-[12px] ${on ? 'border-brand bg-brand-soft font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'}`}
                     >
                       {lb.name}
                     </button>
@@ -134,13 +138,13 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
               </div>
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setNaming(false)} className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:bg-hover">
+              <button type="button" onClick={() => setNaming(false)} className="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] text-muted hover:bg-hover md:min-h-0 md:px-3 md:py-1.5 md:text-[12px]">
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!keyName.trim() || (!keyAll && keyLabels.length === 0)}
-                className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-fg disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg disabled:opacity-40 md:min-h-0 md:px-3.5 md:py-1.5 md:text-[12px]"
               >
                 Create key
               </button>
@@ -152,12 +156,12 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
           <div className="mb-4 rounded-[12px] border border-brand bg-brand-soft p-3.5" role="status">
             <p className="mb-2 text-[12px] font-medium text-foreground">Copy this key now. You will not see it again.</p>
             <div className="flex flex-wrap gap-2">
-              <code className="flex min-w-0 flex-1 items-center truncate rounded-[10px] border border-line bg-surface px-3 py-2 font-mono text-[12px]">
+              <code className="flex min-h-11 min-w-0 flex-1 items-center overflow-x-auto rounded-[10px] border border-line bg-surface px-3 py-2 font-mono text-[12px] break-all">
                 {fresh.raw}
               </code>
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 py-2 text-[12px] font-medium hover:bg-hover"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-medium hover:bg-hover md:min-h-0 md:py-2 md:text-[12px]"
                 onClick={() => {
                   void navigator.clipboard.writeText(fresh.raw)
                   setCopiedKey(true)
@@ -167,7 +171,7 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
                 {copiedKey ? <Check className="h-3.5 w-3.5 text-brand" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedKey ? 'Copied' : 'Copy'}
               </button>
-              <button type="button" onClick={() => setFresh(null)} className="rounded-[10px] px-3 py-2 text-[12px] text-muted hover:bg-hover">
+              <button type="button" onClick={() => setFresh(null)} className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[13px] text-muted hover:bg-hover md:min-h-0 md:py-2 md:text-[12px]">
                 Done
               </button>
             </div>
@@ -179,33 +183,63 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
             No keys yet. Create one for each agent you connect.
           </p>
         ) : (
-          <ul className="rows" aria-label="API keys">
+          <ul className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-[10px] md:border md:border-line" aria-label="API keys">
             {keys.map((k) => {
               const scope = k.allLabels
                 ? 'All labels'
                 : k.labelIds.map((id) => boardLabels.find((l) => l.id === id)?.name ?? id).join(', ') || 'No labels'
               const agent = actors.find((a) => a.id === k.actorId)
               return (
-                <li key={k.id} className={`row flex-wrap ${k.revokedAt ? 'opacity-60' : ''}`}>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-foreground">
-                      {k.name}
-                      {k.revokedAt && <span className="ml-2 rounded-full bg-bubble px-2 py-0.5 text-[11px] font-normal text-muted">Revoked</span>}
-                    </p>
-                    <p className="font-mono text-[11px] text-subtle">sl_live_••••{k.last4}</p>
+                <li
+                  key={k.id}
+                  className={`flex flex-col gap-4 rounded-[14px] border border-line bg-panel p-4 md:flex-row md:items-center md:gap-4 md:rounded-none md:border-0 md:border-b md:bg-transparent md:px-3 md:py-2.5 md:last:border-b-0 ${k.revokedAt ? 'opacity-60' : ''}`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-foreground md:text-[13px]">
+                        <span className="truncate">{k.name}</span>
+                        {k.revokedAt && (
+                          <span className="rounded-full bg-bubble px-2 py-0.5 text-[11px] font-normal text-muted">Revoked</span>
+                        )}
+                      </p>
+                      <p className="mt-1.5 break-all font-mono text-[12px] leading-relaxed text-subtle md:mt-0.5 md:text-[11px]">
+                        sl_live_••••{k.last4}
+                      </p>
+                      {agent && agent.name !== k.name && (
+                        <p className="mt-1 text-[12px] text-muted">{agent.name}</p>
+                      )}
+                    </div>
+                    {!k.revokedAt && (
+                      <button
+                        type="button"
+                        aria-label={`Revoke ${k.name}`}
+                        onClick={() => void revokeApiKey(k.id)}
+                        className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-3.5 text-[13px] text-danger hover:bg-hover md:hidden"
+                      >
+                        Revoke
+                      </button>
+                    )}
                   </div>
-                  <p className="w-28 shrink-0 text-[12px] text-muted" title={agent?.name}>
-                    {scope}
-                  </p>
-                  <p className="w-24 shrink-0 text-[12px] text-muted">
-                    {k.lastUsedAt ? relativeTime(k.lastUsedAt) : 'Never used'}
-                  </p>
+                  <dl className="grid grid-cols-1 gap-3 border-t border-line pt-3 md:contents md:border-0 md:pt-0">
+                    <div className="md:w-auto md:min-w-[9.5rem]">
+                      <dt className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Scope</dt>
+                      <dd className="mt-1 text-[13px] leading-snug text-foreground md:mt-0.5 md:text-[12px] md:text-muted" title={scope}>
+                        {scope}
+                      </dd>
+                    </div>
+                    <div className="md:w-auto md:min-w-[6.5rem]">
+                      <dt className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Last used</dt>
+                      <dd className="mt-1 text-[13px] text-foreground md:mt-0.5 md:text-[12px] md:text-muted">
+                        {k.lastUsedAt ? relativeTime(k.lastUsedAt) : 'Never used'}
+                      </dd>
+                    </div>
+                  </dl>
                   {!k.revokedAt && (
                     <button
                       type="button"
                       aria-label={`Revoke ${k.name}`}
                       onClick={() => void revokeApiKey(k.id)}
-                      className="rounded-full border border-line px-3 py-1 text-[12px] text-danger hover:bg-hover"
+                      className="hidden min-h-8 items-center rounded-full border border-line px-3 py-1 text-[12px] text-danger hover:bg-hover md:inline-flex"
                     >
                       Revoke
                     </button>
@@ -217,15 +251,15 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
         )}
       </section>
 
-      <section className="rounded-[16px] border border-line bg-surface p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1 rounded-full bg-bubble p-1">
+      <section className="rounded-[16px] border border-line bg-surface p-4 md:p-5">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-wrap gap-1 rounded-full bg-bubble p-1">
             {tabs.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTab(t)}
-                className={`rounded-full px-3 py-1 text-[12px] transition-colors ${
+                className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-[13px] transition-colors sm:flex-none md:min-h-0 md:py-1 md:text-[12px] ${
                   tab === t ? 'bg-primary font-medium text-primary-fg' : 'text-muted hover:text-foreground'
                 }`}
               >
@@ -235,7 +269,7 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
           </div>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[12px] text-muted hover:bg-hover hover:text-foreground"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] text-muted hover:bg-hover hover:text-foreground md:min-h-0 md:px-3 md:py-1 md:text-[12px]"
             onClick={() => {
               void navigator.clipboard.writeText(snippet)
               setCopiedSnippet(true)
@@ -247,17 +281,17 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
             {copiedSnippet ? 'Copied' : 'Copy snippet'}
           </button>
         </div>
-        <pre className="overflow-x-auto rounded-[12px] border border-line bg-code p-3.5 font-mono text-[12px] leading-relaxed text-foreground">
+        <pre className="max-w-full overflow-x-auto rounded-[12px] border border-line bg-code p-3.5 font-mono text-[12px] leading-relaxed break-all whitespace-pre-wrap text-foreground sm:break-normal sm:whitespace-pre">
           {snippet}
         </pre>
       </section>
 
-      <section className="rounded-[16px] border border-line bg-surface p-5">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <section className="rounded-[16px] border border-line bg-surface p-4 md:p-5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <button
             type="button"
             disabled={test === 'run'}
-            className="inline-flex items-center gap-2 rounded-[12px] bg-primary px-4 py-2 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90 disabled:opacity-70"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90 disabled:opacity-70"
             onClick={() => {
               setTest('run')
               const key = activeKeys[0]
@@ -281,19 +315,16 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
 
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-[12px] border border-line bg-surface px-4 py-2 text-[13px] text-foreground hover:bg-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] text-foreground hover:bg-hover"
             onClick={() => {
-              const blob = new Blob(
-                [
-                  `# Agent rules for ${brand.name}\n\n- Leave a Trail event for every move, comment, and branch.\n- Mark questions as blockers so humans can reply directly.\n- Record decisions with a clear one-line why.\n- Never pull Backlog → To do unless the board toggle is enabled.\n- Skip any To do card with \`blocked_by_dependencies: true\`; pick the next ready card instead.\n- Read \`get_card\` dependencies before you start: every one must be Done.\n- Only claim In progress cards; move the card first.\n- Only delete Backlog or To do cards.\n`,
-                ],
-                { type: 'text/markdown' },
-              )
-              const a = document.createElement('a')
-              a.href = URL.createObjectURL(blob)
-              a.download = 'agent-rules.md'
-              a.click()
-              toast('Downloaded agent-rules.md')
+              void getDefaultRuleSet().then((row) => {
+                const blob = new Blob([row.markdown], { type: 'text/markdown' })
+                const a = document.createElement('a')
+                a.href = URL.createObjectURL(blob)
+                a.download = 'agent-rules.md'
+                a.click()
+                toast('Downloaded agent-rules.md')
+              })
             }}
           >
             <Download className="h-3.5 w-3.5 text-muted" />

@@ -48,13 +48,13 @@ export function StackChipPopover({
         </label>
         {note && <p className="text-[11px] text-subtle">{note}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:bg-hover">
+          <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] text-muted hover:bg-hover md:min-h-0 md:px-3 md:py-1.5 md:text-[12px]">
             Cancel
           </button>
           <button
             type="submit"
             disabled={!valid}
-            className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-fg disabled:opacity-40"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg disabled:opacity-40 md:min-h-0 md:px-3.5 md:py-1.5 md:text-[12px]"
           >
             {saveLabel}
           </button>

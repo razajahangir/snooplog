@@ -25,7 +25,7 @@ export function AccountMenu() {
         aria-label="Account menu"
         aria-expanded={open}
         title={user.name}
-        className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-bubble text-[11px] font-medium text-foreground hover:bg-hover"
+        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-white/45 bg-white/40 text-[12px] font-medium text-foreground transition-colors hover:bg-white/60 md:h-8 md:w-8 md:text-[11px]"
       >
         {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
       </button>
@@ -41,7 +41,7 @@ export function AccountMenu() {
               setOpen(false)
               signOut()
             }}
-            className="flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] text-foreground hover:bg-hover"
+            className="flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] text-foreground hover:bg-hover"
           >
             <LogOut className="h-3.5 w-3.5 text-muted" /> Sign out
           </button>

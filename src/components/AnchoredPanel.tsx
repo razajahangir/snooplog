@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { GlassPanel } from './GlassPanel'
 
 /** A floating panel pinned under an anchor. Rendered in a portal so a modal's own scrolling never clips it. */
 export function AnchoredPanel({
@@ -49,10 +50,12 @@ export function AnchoredPanel({
   return createPortal(
     <div
       ref={ref}
-      className="drawer-glass fixed z-[80] max-h-[240px] overflow-y-auto rounded-[12px] border border-line p-1"
+      className="fixed z-[80]"
       style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom }}
     >
-      {children}
+      <GlassPanel className="max-h-[240px] overflow-y-auto rounded-[16px] border border-white/50 p-1 shadow-[0_12px_32px_rgba(21,26,23,0.12)]">
+        {children}
+      </GlassPanel>
     </div>,
     document.body,
   )

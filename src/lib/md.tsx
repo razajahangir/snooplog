@@ -36,10 +36,10 @@ export function MiniMd({ text }: { text: string }) {
       const level = h[1].length
       const cls =
         level === 1
-          ? 'font-serif text-[22px] font-medium tracking-[-0.014em] text-foreground'
+          ? 'font-serif text-[20px] font-medium tracking-[-0.014em] break-words text-foreground sm:text-[22px]'
           : level === 2
-            ? 'pt-2 text-[16px] font-medium text-foreground'
-            : 'pt-1 text-[14.5px] font-medium text-foreground'
+            ? 'pt-2 text-[15px] font-medium break-words text-foreground sm:text-[16px]'
+            : 'pt-1 text-[14.5px] font-medium break-words text-foreground'
       nodes.push(
         <p key={k()} role="heading" aria-level={level + 1} className={cls}>
           {inline(h[2])}
@@ -81,7 +81,7 @@ export function MiniMd({ text }: { text: string }) {
       nodes.push(
         <Tag key={k()} className={`space-y-1.5 pl-5 text-[14px] text-muted ${isOrdered ? 'list-decimal' : 'list-disc'}`}>
           {items.map((item, idx) => (
-            <li key={idx} style={{ marginLeft: item.depth * 20 }}>
+            <li key={idx} className="break-words" style={{ marginLeft: item.depth * 12 }}>
               {inline(item.text)}
             </li>
           ))}
@@ -108,7 +108,7 @@ export function MiniMd({ text }: { text: string }) {
     )
   }
 
-  return <div className="space-y-3">{nodes}</div>
+  return <div className="min-w-0 space-y-3 overflow-x-auto break-words">{nodes}</div>
 }
 
 const INLINE = /(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|(?<![*\w])\*[^*\s][^*]*\*(?![*\w])|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g

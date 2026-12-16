@@ -128,13 +128,13 @@ export function StackPicker({
               <option key={c}>{c}</option>
             ))}
           </select>
-          <button type="submit" className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-fg">
+          <button type="submit" className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg md:min-h-0 md:px-3.5 md:py-1.5 md:text-[12px]">
             Add
           </button>
           <button
             type="button"
             onClick={() => setCustom(null)}
-            className="rounded-full px-3 py-1.5 text-[12px] text-muted hover:bg-hover"
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] text-muted hover:bg-hover md:min-h-0 md:px-3 md:py-1.5 md:text-[12px]"
           >
             Cancel
           </button>
@@ -184,7 +184,7 @@ export function StackPicker({
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(o)}
-                className={`flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] ${i === idx ? 'bg-hover' : ''}`}
+                className={`flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] md:h-9 md:min-h-0 ${i === idx ? 'bg-hover' : ''}`}
               >
                 {o.kind === 'tech' ? (
                   <>
