@@ -1,12 +1,10 @@
-import { Check, Copy, Download, KeyRound, Radio } from 'lucide-react'
+import { Check, Copy, KeyRound, Radio } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { relativeTime } from '../../lib/time'
 import { useParams } from 'react-router-dom'
 import { brand } from '../../brand'
 import { useApp } from '../../store/app'
-import { getDefaultRuleSet } from '../../services/ruleSets'
-import { DefaultRuleSetSection } from './RuleSetSection'
 
 const tabs = ['Cursor', 'Claude Code', 'Other'] as const
 
@@ -58,8 +56,6 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
         <h1 className="page-title">Agent</h1>
         <p className="mt-1 text-[13px] text-muted">A key so an agent can work this board.</p>
       </div>
-
-      <DefaultRuleSetSection />
 
       <section className="rounded-[16px] border border-line bg-surface p-4 md:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -311,24 +307,6 @@ MCP_TOKEN=${token || 'sl_live_…'}`,
           >
             <Radio className={`h-3.5 w-3.5 ${test === 'run' ? 'text-brand' : ''}`} />
             {test === 'run' ? 'Sniffing MCP endpoint…' : 'Test connection'}
-          </button>
-
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] text-foreground hover:bg-hover"
-            onClick={() => {
-              void getDefaultRuleSet().then((row) => {
-                const blob = new Blob([row.markdown], { type: 'text/markdown' })
-                const a = document.createElement('a')
-                a.href = URL.createObjectURL(blob)
-                a.download = 'agent-rules.md'
-                a.click()
-                toast('Downloaded agent-rules.md')
-              })
-            }}
-          >
-            <Download className="h-3.5 w-3.5 text-muted" />
-            Download rule-set
           </button>
         </div>
 

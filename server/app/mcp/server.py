@@ -69,7 +69,7 @@ def tool(fn: Callable[..., Any]) -> Callable[..., Any]:
 def get_rule_set(tx: Tx, agent: ApiKey) -> Any:
     """The rules every agent must follow on this board. Write `markdown` into the project rule-set
     path in `install`, then call this tool again at the start of each session."""
-    rules = rule_sets_service.resolved_for_board(tx, agent.board_id)
+    rules = rule_sets_service.for_board(tx, agent.board_id)
     keys_service.mark_rule_set_seen(tx, agent.id, rule_sets_service.version_for_board(tx, agent.board_id))
     return rules
 
@@ -86,7 +86,9 @@ def get_plan(tx: Tx, agent: ApiKey, version: int | None = None) -> Any:
 
 @tool
 def save_plan(tx: Tx, agent: ApiKey, markdown: PlanMarkdown, stack: list[NewStackItem], hint: SafeHint) -> Any:
-    """Save a new plan version. Every heading gets a stable section id. `hint` is a short note on what changed.
+    """Save a new plan version. A full rewrite sends the full markdown and the full `stack` list.
+    One new technology can use `add_stack` instead; either way the stack is a new version, not an edit.
+    Every heading gets a stable section id. `hint` is a short note on what changed.
     Only full-scope keys (`all_labels`) may save the plan."""
     if not agent.all_labels:
         raise AppError(
@@ -97,6 +99,29 @@ def save_plan(tx: Tx, agent: ApiKey, markdown: PlanMarkdown, stack: list[NewStac
     items = [StackItem(**item.model_dump()) for item in stack]
     version = plans_service.save_plan(tx, agent.board_id, agent.actor_id, markdown, hint, items)
     keys_service.mark_plan_seen(tx, agent.id, version)  # you wrote it, so you have seen it
+    return plans_service.get_plan_for_agent(tx, agent.board_id, version)
+
+
+@tool
+def add_stack(
+    tx: Tx,
+    agent: ApiKey,
+    name: Annotated[str, Field(min_length=1, max_length=200), AfterValidator(check_safe_text)],
+    category: Annotated[str, Field(min_length=1, max_length=80), AfterValidator(check_safe_text)],
+    why: Annotated[str | None, AfterValidator(lambda v: check_safe_text(v) if v is not None else v)] = None,
+    catalog_id: str | None = None,
+) -> Any:
+    """Append one technology to the current stack as a new plan version. Stack history is versioned
+    this way. A duplicate (same catalog id, or the same name when there is no catalog id) changes nothing.
+    Use `save_plan` for a full rewrite. Only full-scope keys (`all_labels`) may call this."""
+    if not agent.all_labels:
+        raise AppError(
+            "forbidden",
+            "Only full-scope API keys can add to the stack. Create a key with all labels enabled.",
+            403,
+        )
+    version = plans_service.add_stack_item(tx, agent.board_id, agent.actor_id, name, category, why, catalog_id)
+    keys_service.mark_plan_seen(tx, agent.id, version)
     return plans_service.get_plan_for_agent(tx, agent.board_id, version)
 
 
@@ -138,8 +163,28 @@ def claim_card(tx: Tx, agent: ApiKey, key: str) -> Any:
 
 
 @tool
+def release_card(tx: Tx, agent: ApiKey, key: str) -> Any:
+    """Release a card you claimed. released=false if you do not hold it."""
+    return cards_service.release_card_for_agent(tx, agent, key)
+
+
+@tool
+def tick_acceptance(tx: Tx, agent: ApiKey, key: str, item_id: str, done: bool = True) -> Any:
+    """Tick or untick one acceptance item by id. In progress (the claimer) or Review."""
+    return cards_service.tick_acceptance_for_agent(tx, agent, key, item_id, done)
+
+
+@tool
+def get_card_events(tx: Tx, agent: ApiKey, key: str, n: int = 20) -> Any:
+    """Trail rows for one card, oldest first, plus the full card. heading is the summary;
+    detail is the reason text. n is capped at 50."""
+    return cards_service.card_events_for_agent(tx, agent, key, n)
+
+
+@tool
 def set_status(tx: Tx, agent: ApiKey, key: str, status: Status, reason: OptionalSafeReason = None) -> Any:
-    """Move a card to a status and say why. Backlog → To do is refused unless the board allows it."""
+    """Move a card to a status and say why. From In progress the only status move is Review.
+    Done, To do, Backlog, and any move out of Review are refused."""
     return cards_service.set_status_for_agent(tx, agent, key, status, reason)
 
 

@@ -74,6 +74,7 @@ class Board(Api):
     theme_id: str
     background_image: str | None
     allow_backlog_to_todo: bool
+    agent_auto_pull: bool = True
     git_remote: str | None = None
     labels: list[Label]
     owner_id: str
@@ -205,16 +206,10 @@ class CreatedKey(Api):
     raw: str
 
 
-class DefaultRuleSet(Api):
-    markdown: str
-    updated_at: str
-
-
 class BoardRuleSet(Api):
     markdown: str
-    source: Literal["default", "board"]
-    uses_default: bool
     install: str
+    agent_auto_pull: bool
 
 
 class RuleSetWrite(Api):
@@ -250,6 +245,7 @@ class BoardPatch(Api):
     theme_id: str | None = None
     background_image: str | None = None
     allow_backlog_to_todo: bool | None = None
+    agent_auto_pull: bool | None = None
     git_remote: str | None = None
     labels: list[Label] | None = None  # the full list: missing labels are deleted everywhere
 
@@ -386,6 +382,31 @@ class ClaimResult(Api):
     claimed: bool
     message: str
     card: Card | None
+
+
+class ReleaseResult(Api):
+    released: bool
+    message: str
+    card: Card | None
+
+
+class CardEventRow(Api):
+    """One trail row for a card. `heading` is the summary; `detail` is the move reason, if any."""
+
+    id: str
+    at: str
+    type: str
+    heading: str
+    detail: str
+    actor_id: str
+    actor_name: str
+
+
+class CardEvents(Api):
+    """Trail rows plus the full card, so a pull is not a preview."""
+
+    card: Card
+    events: list[CardEventRow]
 
 
 class DeleteResult(Api):

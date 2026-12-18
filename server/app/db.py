@@ -174,6 +174,28 @@ class Database:
             self._conn.executescript(path.read_text())
             self._conn.execute("INSERT INTO schema_migrations VALUES (?1, ?2)", [path.name, now()])
             self._conn.commit()
+        self._seed_board_rules()
+
+    def _seed_board_rules(self) -> None:
+        """Boards with no rule set get the canned text. Custom text keeps a one-time prepend."""
+        cols = {row[1] for row in self._conn.execute("PRAGMA table_info(boards)").fetchall()}
+        if "rule_set" not in cols:
+            return
+        from app.rule_set import DEFAULT_RULE_SET, RULE_MARKER
+
+        changed = False
+        for row in self._conn.execute("SELECT id, rule_set FROM boards").fetchall():
+            current = row[1] or ""
+            if RULE_MARKER in current:
+                continue
+            new = DEFAULT_RULE_SET if not current.strip() else f"{DEFAULT_RULE_SET}\n\n{current}"
+            self._conn.execute(
+                "UPDATE boards SET rule_set = ?, rule_set_version = COALESCE(rule_set_version, 1) + 1 WHERE id = ?",
+                [new, row[0]],
+            )
+            changed = True
+        if changed:
+            self._conn.commit()
 
 
 def _is_remote(settings: Settings) -> bool:

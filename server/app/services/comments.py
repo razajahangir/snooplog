@@ -5,7 +5,7 @@ from app.events import record_event
 from app.limits import COMMENT_BODY_MAX, require_max_chars
 from app.models import AppError, Comment, CommentKind
 from app.safe_input import require_safe_text
-from app.services.cards import get_card, move_card, row_to_comment
+from app.services.cards import assert_claim_allows_write, get_card, move_card, row_to_comment
 
 
 def list_comments(tx: Tx, card_id: str) -> list[Comment]:
@@ -33,6 +33,7 @@ def add_comment(tx: Tx, card_id: str, actor_id: str, body: str, kind: CommentKin
     elif reason:
         require_safe_text(reason, "Comment reason")
     card = get_card(tx, card_id)
+    assert_claim_allows_write(tx, card, actor_id)
     comment_id = new_id()
     tx.run(
         """INSERT INTO comments (id, card_id, actor_id, body, kind, reason, created_at)
@@ -51,7 +52,9 @@ def add_comment(tx: Tx, card_id: str, actor_id: str, body: str, kind: CommentKin
         comment_id=comment_id,
         reason=reason,
     )
-    if kind == "blocker" and card.lane_id == "in_progress":
+    # A blocker moves the lane only when the claiming agent posts it on In progress.
+    # In Review it stays a thread item. A human cannot post on a claimed card at all.
+    if kind == "blocker" and card.lane_id == "in_progress" and card.claimed_by == actor_id:
         move_card(tx, card_id, "blocked", actor_id, reason="Blocker raised")
     return get_comment(tx, comment_id)
 

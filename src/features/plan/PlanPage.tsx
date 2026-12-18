@@ -250,8 +250,8 @@ export function PlanPage() {
                 </select>
               </label>
               <label className="flex items-center justify-between gap-2 text-[13px] text-muted sm:ml-auto">
-                Colour by version
-                <Switch checked={highlight} onChange={setHighlight} label="Colour by version" />
+                Color by version
+                <Switch checked={highlight} onChange={setHighlight} label="Color by version" />
               </label>
             </div>
           )}

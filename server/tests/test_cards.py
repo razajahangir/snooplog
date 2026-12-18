@@ -185,7 +185,8 @@ def test_agent_cannot_move_backlog_to_todo_by_default(db: Database, world: World
 
     assert result.moved is False
     assert result.card.lane_id == "backlog"
-    assert "Backlog to To do" in result.message
+    assert "cannot move" in result.message
+    assert "To do" in result.message
 
 
 def test_refused_move_is_logged_as_locked_move(db: Database, world: World, make_key: MakeKey) -> None:
@@ -197,7 +198,9 @@ def test_refused_move_is_logged_as_locked_move(db: Database, world: World, make_
     assert "locked_move" in event_types(db, world.board_id)
 
 
-def test_agent_can_move_backlog_to_todo_when_the_board_allows_it(db: Database, world: World, make_key: MakeKey) -> None:
+def test_agent_cannot_move_backlog_to_todo_even_when_the_board_allows_it(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
     _, agent = make_key()
     key = make_backlog_card(db, world)
     with db.transaction() as tx:
@@ -206,32 +209,39 @@ def test_agent_can_move_backlog_to_todo_when_the_board_allows_it(db: Database, w
     with db.transaction() as tx:
         result = cards.set_status_for_agent(tx, agent, key, "todo", "ready")
 
-    assert result.moved is True
+    assert result.moved is False
+    assert result.card.lane_id == "backlog"
 
 
 # ---- blockers --------------------------------------------------------------------------------------
 
 
-def test_blocker_on_an_in_progress_card_moves_it_to_blocked(db: Database, world: World) -> None:
+def test_blocker_on_an_in_progress_card_moves_it_to_blocked(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
+    _, agent = make_key()
     card_id = world.card_ids[0]
     with db.transaction() as tx:
         cards.move_card(tx, card_id, "in_progress", world.actor_id)
-
-    with db.transaction() as tx:
-        comments.add_comment(tx, card_id, world.actor_id, "Which database?", "blocker", None)
+        cards.claim_card(tx, card_id, agent.actor_id)
+        comments.add_comment(tx, card_id, agent.actor_id, "Which database?", "blocker", None)
 
     with db.transaction() as tx:
         assert cards.get_card(tx, card_id).lane_id == "blocked"
 
 
-def test_resolving_the_last_blocker_moves_the_card_back_to_in_progress(db: Database, world: World) -> None:
+def test_resolving_the_last_blocker_moves_the_card_back_to_in_progress(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
+    _, agent = make_key()
     card_id = world.card_ids[0]
     with db.transaction() as tx:
         cards.move_card(tx, card_id, "in_progress", world.actor_id)
-        blocker = comments.add_comment(tx, card_id, world.actor_id, "Which database?", "blocker", None)
+        cards.claim_card(tx, card_id, agent.actor_id)
+        blocker = comments.add_comment(tx, card_id, agent.actor_id, "Which database?", "blocker", None)
 
     with db.transaction() as tx:
-        comments.resolve_comment(tx, blocker.id, world.actor_id)
+        comments.resolve_comment(tx, blocker.id, agent.actor_id)
 
     with db.transaction() as tx:
         card = cards.get_card(tx, card_id)
@@ -242,15 +252,19 @@ def test_resolving_the_last_blocker_moves_the_card_back_to_in_progress(db: Datab
     assert "blocker_resolved" in [e.type for e in events]
 
 
-def test_card_stays_blocked_while_another_blocker_is_open(db: Database, world: World) -> None:
+def test_card_stays_blocked_while_another_blocker_is_open(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
+    _, agent = make_key()
     card_id = world.card_ids[0]
     with db.transaction() as tx:
         cards.move_card(tx, card_id, "in_progress", world.actor_id)
-        first = comments.add_comment(tx, card_id, world.actor_id, "Question one", "blocker", None)
-        comments.add_comment(tx, card_id, world.actor_id, "Question two", "blocker", None)
+        cards.claim_card(tx, card_id, agent.actor_id)
+        first = comments.add_comment(tx, card_id, agent.actor_id, "Question one", "blocker", None)
+        comments.add_comment(tx, card_id, agent.actor_id, "Question two", "blocker", None)
 
     with db.transaction() as tx:
-        comments.resolve_comment(tx, first.id, world.actor_id)
+        comments.resolve_comment(tx, first.id, agent.actor_id)
 
     with db.transaction() as tx:
         assert cards.get_card(tx, card_id).lane_id == "blocked"
@@ -285,19 +299,28 @@ def test_other_agent_cannot_unblock_a_claimed_card(db: Database, world: World, m
     assert still.lane_id == "blocked"
 
 
-def test_human_can_unblock_any_card_from_the_ui(db: Database, world: World, make_key: MakeKey) -> None:
+def test_human_cannot_unblock_a_claimed_card_until_it_is_released(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
     _, agent = make_key()
     with db.transaction() as tx:
         cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
         cards.claim_card_for_agent(tx, agent, "SM-1")
         comments.add_comment(tx, world.card_ids[0], agent.actor_id, "Need a decision", "blocker", None)
 
+    with pytest.raises(AppError) as error, db.transaction() as tx:
+        cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id, reason="Human unblocked")
+    assert error.value.code == "claim_locked"
+
     with db.transaction() as tx:
+        cards.release_card(tx, world.card_ids[0], agent.actor_id)
         card = cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id, reason="Human unblocked")
     assert card.lane_id == "in_progress"
 
 
-def test_agent_cannot_unblock_when_nobody_claimed(db: Database, world: World, make_key: MakeKey) -> None:
+def test_unclaimed_blocker_stays_in_progress_and_agent_cannot_mark_done(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
     _, agent = make_key()
     with db.transaction() as tx:
         cards.move_card(tx, world.card_ids[0], "in_progress", world.actor_id)
@@ -307,10 +330,10 @@ def test_agent_cannot_unblock_when_nobody_claimed(db: Database, world: World, ma
         result = cards.set_status_for_agent(tx, agent, "SM-1", "done", "Skip blockers")
         still = cards.get_card(tx, world.card_ids[0])
     assert result.moved is False
-    assert still.lane_id == "blocked"
+    assert still.lane_id == "in_progress"
 
 
-async def test_rest_move_out_of_blocked_is_allowed_for_humans(
+async def test_rest_move_of_a_claimed_card_is_refused(
     client: httpx.AsyncClient, db: Database, world: World, make_key: MakeKey
 ) -> None:
     _, agent = make_key()
@@ -323,8 +346,7 @@ async def test_rest_move_out_of_blocked_is_allowed_for_humans(
         f"/api/cards/{world.card_ids[0]}/move",
         json={"laneId": "in_progress", "reason": "UI unblock"},
     )
-    assert response.status_code == 200
-    assert response.json()["laneId"] == "in_progress"
+    assert response.status_code == 403
 
 
 # ---- scopes, labels, modules ----------------------------------------------------------------------

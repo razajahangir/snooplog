@@ -19,6 +19,8 @@ from app.models import (
     AppError,
     Card,
     CardCreate,
+    CardEventRow,
+    CardEvents,
     CardLink,
     CardPatch,
     ClaimResult,
@@ -29,6 +31,7 @@ from app.models import (
     DependencyInfo,
     Label,
     NewAgentCard,
+    ReleaseResult,
     Status,
     StatusResult,
 )  # fmt: skip
@@ -115,9 +118,27 @@ def create_card(
     return get_card(tx, card_id)
 
 
+def actor_kind(tx: Tx, actor_id: str) -> str:
+    row = tx.one("SELECT kind FROM actors WHERE id = :id", id=actor_id)
+    return row["kind"] if row else "human"
+
+
+def assert_claim_allows_write(tx: Tx, card: Card, actor_id: str) -> None:
+    """Humans cannot change a claimed card. Another agent cannot either. The claimer can."""
+    if not card.claimed_by:
+        return
+    if actor_kind(tx, actor_id) == "human" or card.claimed_by != actor_id:
+        raise AppError(
+            "claim_locked",
+            f"{card.key} is claimed. Release the claim before changing it.",
+            403,
+        )
+
+
 def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
     """Change only the fields that were sent. Branch names are format-checked and stored for monitoring only."""
     card = get_card(tx, card_id)
+    assert_claim_allows_write(tx, card, actor_id)
     sent = patch.model_dump(exclude_unset=True)
     if not sent:
         return card
@@ -166,11 +187,16 @@ def move_card(
     card = get_card(tx, card_id)
     if reason:
         require_safe_text(reason, "Move reason")
+    assert_claim_allows_write(tx, card, actor_id)
     _assert_may_leave_blocked(tx, card, actor_id, status)
     position = _position_at(tx, card.board_id, status, card_id, index)
     tx.run("UPDATE cards SET status = :s, position = :p WHERE id = :id", s=status, p=position, id=card_id)
     summary = f"moved {card.key} to {LANE_NAMES[status]}"
     record_event(tx, card.board_id, actor_id, "card_moved", summary, card_id=card_id, reason=reason)
+    # Leaving In progress drops the claim, except Blocked, so the same agent can resume.
+    if card.lane_id == "in_progress" and status not in ("in_progress", "blocked") and card.claimed_by:
+        tx.run("UPDATE cards SET claimed_by = NULL, claimed_at = NULL WHERE id = :id", id=card_id)
+        record_event(tx, card.board_id, actor_id, "unclaimed", f"released {card.key}", card_id=card_id)
     return get_card(tx, card_id)
 
 
@@ -370,12 +396,69 @@ def claim_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> ClaimResult:
     return ClaimResult(claimed=True, message=f"You now hold {card.key}.", card=get_card(tx, card.id))
 
 
+def tick_acceptance_for_agent(tx: Tx, key: ApiKey, card_key: str, item_id: str, done: bool) -> Card:
+    """Tick or untick one acceptance row. Allowed in In progress (the claimer) and in Review."""
+    card = find_card_for_agent(tx, key, card_key)
+    if card.lane_id not in ("in_progress", "review"):
+        raise AppError(
+            "wrong_lane",
+            f"Tick acceptance on {card.key} from In progress or Review, not {LANE_NAMES[card.lane_id]}.",
+            403,
+        )
+    if card.lane_id == "in_progress" and card.claimed_by not in (None, key.actor_id):
+        raise AppError("claim_locked", f"{card.key} is claimed by someone else.", 403)
+    row = tx.one(
+        "SELECT id FROM acceptance_items WHERE id = :id AND card_id = :card", id=item_id, card=card.id
+    )
+    if row is None:
+        raise AppError("not_found", "Acceptance item not found on this card.", 404)
+    tx.run("UPDATE acceptance_items SET done = :done WHERE id = :id", done=int(done), id=item_id)
+    record_event(
+        tx, card.board_id, key.actor_id, "card_updated",
+        f"{'ticked' if done else 'unticked'} acceptance on {card.key}", card_id=card.id,
+    )  # fmt: skip
+    return get_card(tx, card.id)
+
+
+def card_events_for_agent(tx: Tx, key: ApiKey, card_key: str, n: int) -> CardEvents:
+    """Trail rows for one card, oldest first, plus the full card. `n` is capped at 50."""
+    card = find_card_for_agent(tx, key, card_key)
+    limit = max(1, min(n, 50))
+    rows = tx.all(
+        """SELECT e.id, e.at, e.type, e.summary, e.reason, e.actor_id, COALESCE(a.name, '') AS actor_name
+           FROM events e LEFT JOIN actors a ON a.id = e.actor_id
+           WHERE e.card_id = :card ORDER BY e.at DESC, e.id DESC LIMIT :n""",
+        card=card.id, n=limit,
+    )  # fmt: skip
+    events = [
+        CardEventRow(
+            id=r["id"], at=r["at"], type=r["type"], heading=r["summary"], detail=r["reason"] or "",
+            actor_id=r["actor_id"], actor_name=r["actor_name"],
+        )
+        for r in reversed(rows)
+    ]
+    return CardEvents(card=get_card(tx, card.id), events=events)
+
+
+def release_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> ReleaseResult:
+    """The claiming agent lets go. Anyone else is refused."""
+    card = find_card_for_agent(tx, key, card_key)
+    if card.claimed_by != key.actor_id:
+        return ReleaseResult(released=False, message=f"You do not hold {card.key}.", card=card)
+    released = release_card(tx, card.id, key.actor_id)
+    return ReleaseResult(released=True, message=f"Released {card.key}.", card=released)
+
+
 def set_status_for_agent(tx: Tx, key: ApiKey, card_key: str, status: Status, reason: str | None) -> StatusResult:
-    """Move a card. Agents may not pull Backlog -> To do unless the board allows it.
+    """Move a card. Agents go In progress → Review. They cannot mark Done or leave Review.
 
     Leaving Blocked is only allowed for the agent that claimed the card (see `move_card`).
     """
     card = find_card_for_agent(tx, key, card_key)
+    refused = _agent_status_refusal(card, status)
+    if refused:
+        record_event(tx, card.board_id, key.actor_id, "locked_move", refused, card_id=card.id, reason=reason)
+        return StatusResult(moved=False, message=refused, card=card)
     board = tx.one("SELECT allow_backlog_to_todo FROM boards WHERE id = :b", b=card.board_id)
     allowed = bool(board and board["allow_backlog_to_todo"])
     if card.lane_id == "backlog" and status == "todo" and not allowed:
@@ -386,12 +469,25 @@ def set_status_for_agent(tx: Tx, key: ApiKey, card_key: str, status: Status, rea
     try:
         moved = move_card(tx, card.id, status, key.actor_id, reason=reason)
     except AppError as error:
-        if error.code != "blocked_locked":
+        if error.code not in ("blocked_locked", "claim_locked"):
             raise
         # Soft refuse so the locked_move trail event is kept (raising would roll the tx back).
         record_event(tx, card.board_id, key.actor_id, "locked_move", error.message, card_id=card.id, reason=reason)
         return StatusResult(moved=False, message=error.message, card=card)
     return StatusResult(moved=True, message=f"Moved {card.key} to {LANE_NAMES[status]}.", card=moved)
+
+
+def _agent_status_refusal(card: Card, status: Status) -> str | None:
+    """None when this agent move is allowed. Otherwise the refusal message."""
+    if card.lane_id == "review":
+        return f"Refused: {card.key} is in Review. Status stays there until a human moves it."
+    if status in ("done", "backlog", "todo", "blocked"):
+        return f"Refused: agents cannot move {card.key} to {LANE_NAMES[status]}."
+    if status == "review" and card.lane_id == "in_progress":
+        return None
+    if status == "in_progress" and card.lane_id in ("backlog", "todo", "blocked", "in_progress"):
+        return None
+    return f"Refused: agents cannot move {card.key} from {LANE_NAMES[card.lane_id]} to {LANE_NAMES[status]}."
 
 
 def update_card_for_agent(

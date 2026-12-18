@@ -7,12 +7,13 @@ from app.db import Row, Tx, new_id, now
 from app.events import record_event
 from app.git_branch import validate_git_remote
 from app.models import Actor, AppError, Board, BoardPatch, Label, Module, TrailEvent
+from app.rule_set import DEFAULT_RULE_SET
 from app.services.keys import row_to_actor
 
 MODULE_COLORS = ("brand", "todo", "backlog", "progress", "review", "danger", "subtle")
 # Explicit allowlist — never interpolate untrusted keys into SQL.
 _BOARD_PATCH_COLUMNS = frozenset(
-    {"name", "background", "theme_id", "background_image", "allow_backlog_to_todo", "git_remote"}
+    {"name", "background", "theme_id", "background_image", "allow_backlog_to_todo", "agent_auto_pull", "git_remote"}
 )
 
 
@@ -37,10 +38,10 @@ def create_board(tx: Tx, user_id: str, actor_id: str, name: str, background: str
     """Create a board with the default `design` and `dev` labels."""
     board_id = new_id()
     tx.run(
-        """INSERT INTO boards (id, name, key_prefix, background, theme_id, owner_id, created_at)
-           VALUES (:id, :name, :prefix, :background, 'paper-mint', :owner_id, :created_at)""",
+        """INSERT INTO boards (id, name, key_prefix, background, theme_id, owner_id, created_at, rule_set)
+           VALUES (:id, :name, :prefix, :background, 'paper-mint', :owner_id, :created_at, :rules)""",
         id=board_id, name=name, prefix=_unused_prefix(tx, name), background=background,
-        owner_id=user_id, created_at=now(),
+        owner_id=user_id, created_at=now(), rules=DEFAULT_RULE_SET,
     )  # fmt: skip
     for label_name, color in (("design", "purple"), ("dev", "blue")):
         tx.run(
@@ -75,7 +76,7 @@ def update_board(tx: Tx, board_id: str, user_id: str, actor_id: str, patch: Boar
     for field, value in changes.items():
         if field not in _BOARD_PATCH_COLUMNS:
             raise AppError("invalid_field", f"Cannot update board field {field}.", 400)
-        if field == "allow_backlog_to_todo":
+        if field in ("allow_backlog_to_todo", "agent_auto_pull"):
             value = int(value)
         if field == "git_remote" and value:
             value = validate_git_remote(value)
@@ -148,7 +149,9 @@ def _to_board(tx: Tx, row: Row) -> Board:
     return Board(
         id=row["id"], name=row["name"], key_prefix=row["key_prefix"], background=row["background"],
         theme_id=row["theme_id"], background_image=row["background_image"],
-        allow_backlog_to_todo=bool(row["allow_backlog_to_todo"]), git_remote=row["git_remote"],
+        allow_backlog_to_todo=bool(row["allow_backlog_to_todo"]),
+        agent_auto_pull=bool(row["agent_auto_pull"]),
+        git_remote=row["git_remote"],
         labels=[row_to_label(r) for r in labels],
         owner_id=row["owner_id"], next_card_number=row["next_card_number"], created_at=row["created_at"],
         archived_at=row["archived_at"],

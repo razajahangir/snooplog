@@ -197,7 +197,7 @@ export function TrailPage() {
                         {e.type === 'decision' && (
                           <>
                             <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
-                              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand">
+                              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-foreground">
                                 Decision
                               </span>
                               <span className="font-medium text-foreground">{who?.name}</span>

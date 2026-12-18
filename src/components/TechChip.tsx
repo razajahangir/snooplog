@@ -72,7 +72,7 @@ export function TechChip({
           type="button"
           aria-label={`Remove ${item.name}`}
           onClick={onRemove}
-          className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full opacity-70 hover:bg-foreground/10 hover:opacity-100 md:h-5 md:w-5"
+          className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full opacity-70 hover:bg-foreground/10 hover:opacity-100 md:h-8 md:w-8"
         >
           <X className="h-3 w-3" />
         </button>

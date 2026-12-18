@@ -33,14 +33,25 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
   const addCard = useApp((s) => s.addCard)
   const focusedId = useApp((s) => s.focusedCardId)
   const setFocused = useApp((s) => s.setFocusedCard)
+  const ready = useApp((s) => s.ready)
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const tabsRef = useRef<HTMLDivElement | null>(null)
 
-  const tab: LaneId = LANES.find((l) => l.id === params.get('status'))?.id ?? 'backlog'
+  const explicit = LANES.find((l) => l.id === params.get('status'))?.id
+  const occupied = LANES.find((l) => cards.some((c) => c.laneId === l.id))?.id
+  const tab: LaneId = explicit ?? occupied ?? 'backlog'
   const tabName = LANES.find((l) => l.id === tab)?.name ?? ''
+
+  // Land on a lane that has cards. An explicit tab in the URL stays put, including an empty one.
+  useEffect(() => {
+    if (!ready || params.get('status')) return
+    const next = new URLSearchParams(params)
+    next.set('status', occupied ?? 'backlog')
+    setParams(next, { replace: true })
+  }, [ready, occupied, params, setParams])
 
   const byLane = useMemo(() => {
     const map = Object.fromEntries(LANES.map((l) => [l.id, [] as Card[]])) as Record<LaneId, Card[]>
@@ -67,12 +78,12 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
   }
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto px-4 pt-3 pb-24 md:px-6">
+    <div className="min-w-0 flex-1 overflow-y-auto px-4 pt-3 pb-28 md:px-6">
       <div className="mx-auto max-w-[1100px]">
         {/* One tab per status */}
         <div
           ref={tabsRef}
-          className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:pr-0 sm:[mask-image:none]"
+          className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line"
           role="tablist"
           aria-label="Card status"
         >
@@ -119,11 +130,13 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-[12px] text-muted">
-            {rows.length === 0
-              ? `No cards in ${tabName}`
-              : `${start + 1}–${start + visible.length} of ${rows.length} in ${tabName}`}
-          </p>
+          {rows.length > 0 ? (
+            <p className="text-[12px] text-muted">
+              {start + 1}–{start + visible.length} of {rows.length} in {tabName}
+            </p>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => {
@@ -247,8 +260,10 @@ export function ListView({ boardId, cards, onOpen }: { boardId: string; cards: C
                     <select
                       value={card.laneId}
                       aria-label={`Status of ${prettyKey(card.key)}`}
+                      disabled={Boolean(card.claimedBy)}
+                      title={card.claimedBy ? 'Release the claim to change status' : undefined}
                       onChange={(e) => void moveCard(card.id, e.target.value as LaneId, 0)}
-                      className="field field-pill w-full max-w-full lg:w-[132px]"
+                      className="field field-pill w-full max-w-full lg:w-[132px] disabled:opacity-60"
                       style={{ paddingLeft: 28 }}
                     >
                       {LANES.map((l) => (

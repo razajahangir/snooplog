@@ -131,12 +131,16 @@ def notifications_for(tx: Tx, key: ApiKey) -> tuple[AgentNotifications | None, A
     seen_rules = _rule_set_version_seen(tx, key.id)
     plan_updated = latest_plan > seen_plan
     rules_updated = latest_rules > seen_rules
-    if plan_updated:
-        mark_plan_seen(tx, key.id, latest_plan)
-    if rules_updated:
-        mark_rule_set_seen(tx, key.id, latest_rules)
-    if card_id and comments:
-        mark_comments_read(tx, key.id, card_id, comments[-1].id)
+    board = tx.one("SELECT agent_auto_pull FROM boards WHERE id = :b", b=key.board_id)
+    auto_pull = bool(board["agent_auto_pull"]) if board and board["agent_auto_pull"] is not None else True
+    # Ask-first leaves the cursors where they are, so the ping stays until a real fetch.
+    if auto_pull:
+        if plan_updated:
+            mark_plan_seen(tx, key.id, latest_plan)
+        if rules_updated:
+            mark_rule_set_seen(tx, key.id, latest_rules)
+        if card_id and comments:
+            mark_comments_read(tx, key.id, card_id, comments[-1].id)
     notes = None
     if comments or plan_updated:
         notes = AgentNotifications(comments=comments, plan_updated=plan_updated)

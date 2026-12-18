@@ -161,6 +161,8 @@ export type Board = {
   /** Background image behind glass chrome. Null when unset. */
   backgroundImage: string | null
   allowBacklogToTodo: boolean
+  /** When true, agents apply plan and comment pings. When false, they ask first. */
+  agentAutoPull: boolean
   gitRemote: string | null
   labels: Label[]
   ownerId: string

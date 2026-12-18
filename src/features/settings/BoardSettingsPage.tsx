@@ -37,7 +37,7 @@ async function fileToBackground(file: File) {
     canvas.height = Math.max(1, Math.round(img.height * scale))
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Could not read that image.')
-    ctx.fillStyle = '#f7f5ef'
+    ctx.fillStyle = '#f3efe4'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
     return canvas.toDataURL('image/jpeg', 0.82)
@@ -220,7 +220,7 @@ export function BoardSettingsPage() {
                         type="button"
                         aria-label={`Rename label ${lb.name}`}
                         title="Rename label"
-                        className="grid h-9 w-9 place-items-center rounded-full hover:bg-foreground/10 md:h-5 md:w-5"
+                        className="grid h-9 w-9 place-items-center rounded-full hover:bg-foreground/10 md:h-8 md:w-8"
                         onClick={() => {
                           setEditId(lb.id)
                           setEditName(lb.name)
@@ -234,7 +234,7 @@ export function BoardSettingsPage() {
                     type="button"
                     aria-label={`Delete label ${lb.name}`}
                     title="Delete label (removes it from all cards)"
-                    className="grid h-9 w-9 place-items-center rounded-full hover:bg-foreground/10 md:h-5 md:w-5"
+                    className="grid h-9 w-9 place-items-center rounded-full hover:bg-foreground/10 md:h-8 md:w-8"
                     onClick={() => void removeLabel(boardId, lb.id)}
                   >
                     <X className="h-3 w-3" />
@@ -327,6 +327,20 @@ export function BoardSettingsPage() {
               checked={Boolean(board?.allowBacklogToTodo)}
               onChange={(next) => void patchBoard(boardId, { allowBacklogToTodo: next })}
               label="Allow agent to move cards from Backlog to To do"
+            />
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 md:px-5 md:py-4">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-foreground">Agents pull plan updates automatically</p>
+              <p className="mt-0.5 text-[12px] text-muted">
+                On, they apply new plan and comment pings. Off, they ask you first and the update stays pending.
+              </p>
+            </div>
+            <Switch
+              checked={board?.agentAutoPull !== false}
+              onChange={(next) => void patchBoard(boardId, { agentAutoPull: next })}
+              label="Agents pull plan updates automatically"
             />
           </section>
         </>

@@ -62,6 +62,7 @@ export function CardDrawer({
   const replyRef = useRef<HTMLInputElement | null>(null)
   const highlightRef = useRef<HTMLDivElement | null>(null)
   const drawerRef = useRef<HTMLElement | null>(null)
+  const titleRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     if (highlight && tab === 'thread') highlightRef.current?.scrollIntoView({ block: 'center' })
@@ -80,7 +81,7 @@ export function CardDrawer({
       }
       if (e.key !== 'Tab' || !drawerRef.current) return
       const nodes = [...drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => el.tabIndex !== -1 && !el.hasAttribute('disabled'),
+        (el) => el.tabIndex !== -1 && !el.hasAttribute('disabled') && !el.closest('[inert]'),
       )
       if (nodes.length === 0) return
       const first = nodes[0]
@@ -106,6 +107,13 @@ export function CardDrawer({
     }
   }, [focusReply, card])
 
+  useEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    el.style.height = '0px'
+    el.style.height = `${el.scrollHeight}px`
+  }, [card?.id, card?.title])
+
   function close() {
     setHighlight(null)
     onClose()
@@ -113,6 +121,7 @@ export function CardDrawer({
 
   const agents = actors.filter((a) => a.kind === 'agent')
   const claimed = actors.find((a) => a.id === card?.claimedBy)
+  const locked = Boolean(card?.claimedBy)
   const waitingOn = card ? openDependencies(deps, allCards, card.id) : []
 
   if (typeof document === 'undefined') return null
@@ -136,15 +145,16 @@ export function CardDrawer({
             role="dialog"
             aria-modal="true"
             aria-label={`${prettyKey(card.key)} details`}
-            className="relative flex h-[min(94svh,100%)] w-full max-w-[720px] flex-col md:h-[min(88svh,720px)]"
+            className="relative flex max-h-[min(94svh,100%)] w-full max-w-[720px] flex-col md:max-h-[min(88svh,720px)]"
             initial={{ y: 48, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 32, opacity: 0 }}
             transition={{ duration: 0.2 }}
           >
             <GlassPanel
+              opaque
               modal
-              className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom)] md:rounded-[26px]"
+              className="flex max-h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] bg-surface pb-[env(safe-area-inset-bottom)] md:rounded-[26px]"
             >
             <div className="flex justify-center pt-2 md:hidden" aria-hidden>
               <span className="h-1 w-10 rounded-full bg-line" />
@@ -153,14 +163,30 @@ export function CardDrawer({
               <div className="min-w-0 flex-1">
                 <span className="font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
                 <textarea
+                  ref={titleRef}
                   value={card.title}
-                  onChange={(e) => void patch(card.id, { title: e.target.value })}
+                  onChange={(e) => {
+                    const el = e.currentTarget
+                    el.style.height = '0px'
+                    el.style.height = `${el.scrollHeight}px`
+                    void patch(card.id, { title: e.target.value })
+                  }}
+                  readOnly={locked}
                   aria-label="Card title"
-                  rows={2}
-                  className="mt-0.5 w-full resize-none overflow-hidden bg-transparent font-serif text-[18px] leading-snug font-medium break-words text-foreground outline-none focus-visible:outline-none md:text-[20px]"
+                  rows={1}
+                  className={`mt-0.5 w-full resize-none overflow-hidden bg-transparent font-serif text-[18px] leading-snug font-medium break-words text-foreground md:text-[20px] ${locked ? 'cursor-default' : ''}`}
                 />
               </div>
-              {(card.laneId === 'backlog' || card.laneId === 'todo') && (
+              {locked && (
+                <button
+                  type="button"
+                  onClick={() => void claimCard(card.id, null)}
+                  className="inline-flex h-11 shrink-0 items-center rounded-full border border-line px-3 text-[12px] font-medium text-foreground hover:bg-hover md:h-8"
+                >
+                  Release claim
+                </button>
+              )}
+              {(card.laneId === 'backlog' || card.laneId === 'todo') && !locked && (
                 <button
                   type="button"
                   onClick={() => {
@@ -223,39 +249,49 @@ export function CardDrawer({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-6" role="tabpanel">
+              {locked && tab !== 'thread' && (
+                <p className="mb-5 rounded-[12px] border border-line bg-bubble px-3.5 py-3 text-[13px] leading-snug text-muted">
+                  Claimed by <span className="font-medium text-foreground">{claimed?.name ?? 'an agent'}</span>
+                  {card.claimedAt ? ` · ${relativeTime(card.claimedAt)}` : ''}. Release the claim to edit.
+                </p>
+              )}
+              <div className={locked && tab !== 'thread' && tab !== 'overview' ? 'opacity-60' : undefined} inert={locked && tab !== 'thread' && tab !== 'overview' ? true : undefined}>
               {tab === 'overview' && (
-                <OverviewFields
-                  card={card}
-                  agents={agents}
-                  claimed={claimed}
-                  boardLabels={boardLabels}
-                  waitingOn={waitingOn}
-                  copied={copied}
-                  onMove={(lane) => void moveCard(card.id, lane, 0)}
-                  onClaim={(id) => void claimCard(card.id, id)}
-                  onToggleLabel={(lb) => void toggleLabel(card.id, lb)}
-                  onCopyBranch={() => {
-                    void navigator.clipboard.writeText(card.branch ?? '')
-                    setCopied(true)
-                    toast('Branch copied')
-                    window.setTimeout(() => setCopied(false), 1800)
-                  }}
-                />
+                <div className="space-y-7">
+                  <div>
+                    <MetaLabel>Description</MetaLabel>
+                    <textarea
+                      rows={4}
+                      readOnly={locked}
+                      value={card.description}
+                      onChange={(e) => void patch(card.id, { description: e.target.value })}
+                      placeholder="Add context so humans and agents know the intent…"
+                      className={`field ${locked ? 'cursor-default' : ''}`}
+                    />
+                  </div>
+                  <div className={locked ? 'opacity-60' : undefined} inert={locked ? true : undefined}>
+                  <OverviewFields
+                    card={card}
+                    agents={agents}
+                    locked={locked}
+                    boardLabels={boardLabels}
+                    waitingOn={waitingOn}
+                    copied={copied}
+                    onMove={(lane) => void moveCard(card.id, lane, 0)}
+                    onClaim={(id) => void claimCard(card.id, id)}
+                    onToggleLabel={(lb) => void toggleLabel(card.id, lb)}
+                    onCopyBranch={() => {
+                      void navigator.clipboard.writeText(card.branch ?? '')
+                      setCopied(true)
+                      toast('Branch copied')
+                      window.setTimeout(() => setCopied(false), 1800)
+                    }}
+                  />
+                  </div>
+                </div>
               )}
               {tab === 'brief' && (
-                <div className="space-y-7">
-              <div>
-                <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">Description</span>
-                <textarea
-                  rows={5}
-                  value={card.description}
-                  onChange={(e) => void patch(card.id, { description: e.target.value })}
-                  placeholder="Add context so humans and agents know the intent…"
-                  className="field"
-                />
-              </div>
-              <AcceptanceList items={card.acceptance} onChange={(acceptance) => void patch(card.id, { acceptance })} />
-                </div>
+                <AcceptanceList items={card.acceptance} onChange={(acceptance) => void patch(card.id, { acceptance })} />
               )}
               {tab === 'context' && <ContextTab card={card} />}
               {tab === 'thread' && (
@@ -289,7 +325,7 @@ export function CardDrawer({
                       >
                         <div className="mb-1 flex items-center gap-1.5 text-[11px] text-subtle">
                           <span
-                            className={`grid h-4 w-4 place-items-center rounded-full font-mono text-[8px] font-medium ${
+                            className={`grid h-5 w-5 place-items-center rounded-full font-mono text-[10px] font-medium ${
                               isAgent ? 'bg-primary text-primary-fg' : 'bg-surface text-foreground'
                             }`}
                           >
@@ -307,7 +343,7 @@ export function CardDrawer({
                             </span>
                           )}
                           {m.kind === 'decision' && (
-                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand">
+                            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-foreground">
                               Decision
                             </span>
                           )}
@@ -366,6 +402,7 @@ export function CardDrawer({
                 </div>
               </div>
               )}
+              </div>
             </div>
 
             {tab === 'thread' && (
@@ -436,16 +473,16 @@ export function CardDrawer({
 }
 
 function MetaLabel({ children }: { children: React.ReactNode }) {
-  return <span className="mb-2 block text-[11px] font-semibold tracking-wide text-subtle uppercase">{children}</span>
+  return <span className="mb-2 block text-[12px] font-medium text-muted">{children}</span>
 }
 
 function OverviewFields({
   card,
   agents,
-  claimed,
   boardLabels,
   waitingOn,
   copied,
+  locked,
   onMove,
   onClaim,
   onToggleLabel,
@@ -453,10 +490,10 @@ function OverviewFields({
 }: {
   card: Card
   agents: Actor[]
-  claimed: Actor | undefined
   boardLabels: Label[]
   waitingOn: Card[]
   copied: boolean
+  locked: boolean
   onMove: (lane: LaneId) => void
   onClaim: (id: string | null) => void
   onToggleLabel: (lb: Label) => void
@@ -467,7 +504,13 @@ function OverviewFields({
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-x-8">
         <label className="block min-w-0">
           <MetaLabel>Status</MetaLabel>
-          <select value={card.laneId} onChange={(e) => onMove(e.target.value as LaneId)} className="field">
+          <select
+            value={card.laneId}
+            disabled={locked}
+            title={locked ? 'Release the claim to change status' : undefined}
+            onChange={(e) => onMove(e.target.value as LaneId)}
+            className="field"
+          >
             {LANES.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
@@ -478,7 +521,13 @@ function OverviewFields({
 
         <label className="block min-w-0">
           <MetaLabel>Claimed by</MetaLabel>
-          <select value={card.claimedBy ?? ''} onChange={(e) => onClaim(e.target.value || null)} className="field">
+          <select
+            value={card.claimedBy ?? ''}
+            disabled={locked}
+            title={locked ? 'Release the claim to choose someone else' : undefined}
+            onChange={(e) => onClaim(e.target.value || null)}
+            className="field"
+          >
             <option value="">Unclaimed</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
@@ -486,15 +535,6 @@ function OverviewFields({
               </option>
             ))}
           </select>
-          {claimed && (
-            <span className="mt-2 flex items-center gap-2 text-[12px] text-muted">
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-primary font-mono text-[9px] text-primary-fg">
-                {claimed.initials}
-              </span>
-              <span className="min-w-0 truncate font-medium text-foreground">{claimed.name}</span>
-              {card.claimedAt && <span className="shrink-0 text-subtle">· {relativeTime(card.claimedAt)}</span>}
-            </span>
-          )}
         </label>
       </div>
 

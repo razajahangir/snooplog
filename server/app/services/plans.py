@@ -78,6 +78,30 @@ def save_plan(tx: Tx, board_id: str, actor_id: str, markdown: str, hint: str, st
     return version
 
 
+def stack_item_key(name: str, catalog_id: str | None) -> str:
+    """Same identity the board uses: catalog id when there is one, otherwise the lowercase name."""
+    if catalog_id:
+        return f"catalog:{catalog_id}"
+    return f"name:{name.strip().lower()}"
+
+
+def add_stack_item(
+    tx: Tx, board_id: str, actor_id: str, name: str, category: str, why: str | None, catalog_id: str | None
+) -> int:
+    """Append one technology as a new plan version. A duplicate stack key leaves the version unchanged."""
+    plan = get_plan(tx, board_id)
+    if not plan.versions:
+        raise AppError("no_plan", "Save a plan before adding to the stack.", 400)
+    latest = plan.versions[-1]
+    key = stack_item_key(name, catalog_id)
+    if any(stack_item_key(item.name, item.catalog_id) == key for item in latest.stack):
+        return latest.version
+    added = StackItem(name=name.strip(), category=category.strip(), catalog_id=catalog_id or None, why=why)
+    return save_plan(
+        tx, board_id, actor_id, latest.markdown, f"Added {name.strip()} to the stack", [*latest.stack, added]
+    )
+
+
 def latest_section_ids(tx: Tx, board_id: str) -> set[str]:
     """Ids of the sections in the latest plan: the only ids `create_cards` accepts."""
     row = tx.one("SELECT markdown FROM plan_versions WHERE board_id = :b ORDER BY version DESC LIMIT 1", b=board_id)

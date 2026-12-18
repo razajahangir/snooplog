@@ -54,8 +54,9 @@ export function CommandPalette() {
           },
         })
     }
+    const held = cards.some((c) => c.id === focused && c.claimedBy)
     LANES.forEach((lane, idx) => {
-      if (focused && (!query || lane.name.toLowerCase().includes(query) || String(idx + 1) === query))
+      if (!held && focused && (!query || lane.name.toLowerCase().includes(query) || String(idx + 1) === query))
         list.unshift({
           id: `lane-${lane.id}`,
           label: `Move focused card to ${lane.name}`,

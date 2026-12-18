@@ -38,6 +38,12 @@ const nav = [
   { to: 'board', label: 'Settings', icon: Settings },
 ]
 
+function commandShortcut() {
+  if (typeof navigator === 'undefined') return 'Ctrl+K'
+  const platform = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`
+  return /Mac|iPhone|iPad|iPod/.test(platform) ? '⌘K' : 'Ctrl+K'
+}
+
 const itemClass = (isActive: boolean) =>
   `flex min-h-11 items-center gap-2.5 rounded-full px-2.5 text-[13px] transition-colors md:min-h-0 md:h-9 ${
     isActive
@@ -48,9 +54,11 @@ const itemClass = (isActive: boolean) =>
 function SidebarLogoToggle({
   onClick,
   label,
+  icon = false,
 }: {
   onClick: () => void
   label: string
+  icon?: boolean
 }) {
   return (
     <button
@@ -58,15 +66,13 @@ function SidebarLogoToggle({
       onClick={onClick}
       aria-label={label}
       title={`${label} ([)`}
-      className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-[10px] transition-colors hover:bg-hover md:h-9 md:w-9"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-foreground transition-colors hover:bg-hover md:h-9 md:w-9"
     >
-      <PanelLeft
-        aria-hidden
-        className="pointer-events-none absolute h-[18px] w-[18px] text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-      <span className="relative z-[1] transition-opacity duration-150 group-hover:opacity-20 group-focus-visible:opacity-20">
+      {icon ? (
+        <PanelLeft aria-hidden className="h-[18px] w-[18px]" />
+      ) : (
         <LogoMark animate={false} className="pointer-events-none h-7 w-7" />
-      </span>
+      )}
     </button>
   )
 }
@@ -105,12 +111,12 @@ export function Layout() {
     const root = document.documentElement
     if (boardId) root.dataset.boardChrome = '1'
     else delete root.dataset.boardChrome
-    applyBoardChrome(defaultTheme, boardId ? boardImage : null)
+    applyBoardChrome(defaultTheme, boardId ? boardImage : null, boardId ? (board?.background ?? null) : null)
     return () => {
       delete root.dataset.boardChrome
       applyBoardChrome(defaultTheme, null)
     }
-  }, [boardId, boardImage])
+  }, [boardId, boardImage, board?.background])
   // Re-evaluated every 30s: "connected" means a key was used in the last 5 minutes.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -138,6 +144,14 @@ export function Layout() {
   })
   const [title, setTitle] = useState('')
   const anyConnected = allAgents.length > 0
+  const laneId = LANES.find((l) => l.id === new URLSearchParams(loc.search).get('status'))?.id
+  const laneName = LANES.find((l) => l.id === laneId)?.name ?? 'Backlog'
+  useEffect(() => {
+    document.title = board?.name ? `${board.name} · Snooplog` : 'Snooplog'
+    return () => {
+      document.title = 'Snooplog'
+    }
+  }, [board?.name])
 
   function toggleSidebar() {
     setSidebarOpen((prev) => {
@@ -181,12 +195,13 @@ export function Layout() {
       if (e.key === 't' && boardId) navTo(`/b/${boardId}/trail`)
       if (e.key === 'e' && focused && boardId) navTo(`/b/${boardId}?card=${focused}`)
       if (['1', '2', '3', '4', '5', '6'].includes(e.key) && focused) {
-        void moveCard(focused, LANES[Number(e.key) - 1].id, 0)
+        const held = cards.some((c) => c.id === focused && c.claimedBy)
+        if (!held) void moveCard(focused, LANES[Number(e.key) - 1].id, 0)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [boardId, focused, moveCard, navTo, setPalette])
+  }, [boardId, cards, focused, moveCard, navTo, setPalette])
 
   const sidebarContent = (
     <>
@@ -270,7 +285,7 @@ export function Layout() {
     <div className="flex h-svh w-full overflow-hidden">
       <aside
         aria-label="Sidebar navigation"
-        className={`hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/45 bg-white/32 backdrop-blur-[24px] saturate-[1.2] transition-[width] duration-200 ease-out md:flex ${
+        className={`app-chrome hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/45 bg-white/32 backdrop-blur-[24px] saturate-[1.2] transition-[width] duration-200 ease-out md:flex ${
           sidebarOpen ? 'w-[232px]' : 'w-[52px]'
         }`}
       >
@@ -305,7 +320,7 @@ export function Layout() {
         ) : (
           <div className="flex h-full w-[52px] shrink-0 flex-col items-center">
             <div className="flex h-[52px] shrink-0 items-center justify-center">
-              <SidebarLogoToggle onClick={toggleSidebar} label="Open sidebar" />
+              <SidebarLogoToggle icon onClick={toggleSidebar} label="Open sidebar" />
             </div>
 
             <div className="flex flex-1 flex-col items-center gap-1 py-2">
@@ -376,16 +391,18 @@ export function Layout() {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="shrink-0 border-b border-white/40 bg-white/24 backdrop-blur-[20px] saturate-[1.18]">
+        <div className="app-chrome shrink-0 border-b border-white/40 bg-white/24 backdrop-blur-[20px] saturate-[1.18]">
           <header className="flex min-h-[56px] items-center gap-2 px-3 py-1 md:h-[52px] md:min-h-0 md:gap-2.5 md:px-5 md:py-0">
             <div className="shrink-0 md:hidden">
               <SidebarLogoToggle onClick={() => setMenuOpen(true)} label="Open sidebar" />
             </div>
 
             <div className="flex min-w-0 items-center gap-2">
-              <p className="truncate text-[15px] font-medium sm:text-[16px]">
-                {board?.name ?? brand.name}
-              </p>
+              {onBoard ? (
+                <h1 className="truncate text-[15px] font-medium sm:text-[16px]">{board?.name ?? brand.name}</h1>
+              ) : (
+                <p className="truncate text-[15px] font-medium sm:text-[16px]">{board?.name ?? brand.name}</p>
+              )}
             </div>
 
             <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -397,7 +414,7 @@ export function Layout() {
               >
                 <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Search or jump to…</span>
-                <kbd className="ml-auto hidden font-mono text-[11px] sm:inline">⌘K</kbd>
+                <kbd className="ml-auto hidden font-mono text-[11px] md:inline">{commandShortcut()}</kbd>
               </button>
 
               {boardId && (
@@ -417,7 +434,7 @@ export function Layout() {
           </header>
 
           {boardId && (
-            <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pr-7 pb-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:hidden">
+            <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2 md:hidden">
               {nav.map((item) => (
                 <NavLink
                   key={item.label}
@@ -504,7 +521,7 @@ export function Layout() {
           onSubmit={(e) => {
             e.preventDefault()
             if (!title.trim() || !boardId) return
-            void addCard(boardId, title.trim())
+            void addCard(boardId, title.trim(), laneId)
             setTitle('')
             setNewOpen(false)
           }}
@@ -532,7 +549,7 @@ export function Layout() {
               type="submit"
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-[13px] font-medium text-primary-fg transition-opacity hover:opacity-90 sm:min-w-[140px]"
             >
-              Add to Backlog
+              Add to {laneName}
             </button>
           </div>
         </form>

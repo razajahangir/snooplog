@@ -64,7 +64,7 @@ export const defaultTheme: Theme = {
     danger: '#b3322a',
     'danger-soft': '#fae3e0',
     bubble: '#efe9dc',
-    code: '#efe9dc',
+    code: '#e4ddd0',
     scroll: '#b5ae9c',
     'lane-backlog': '#7a70d1',
     'lane-todo': '#3f8fd6',
@@ -83,10 +83,59 @@ export function getTheme(_id?: string | null): Theme {
   return defaultTheme
 }
 
-const BOARD_SCRIM =
-  'linear-gradient(165deg, color-mix(in srgb, white 18%, transparent), color-mix(in srgb, var(--background) 12%, transparent) 50%, transparent)'
+/** Light photos keep their color. Dark ones get a stronger paper veil so ink still clears. */
+const LIGHT_SCRIM =
+  'linear-gradient(180deg, color-mix(in srgb, var(--background) 46%, transparent), color-mix(in srgb, var(--background) 32%, transparent))'
+const DARK_SCRIM =
+  'linear-gradient(180deg, color-mix(in srgb, var(--background) 68%, transparent), color-mix(in srgb, var(--background) 58%, transparent))'
+const BOARD_WASH: Record<string, string> = {
+  warm: '#efe6d2',
+  mint: '#d6eee2',
+  dusk: '#dcd8f3',
+  paper: '#e9e6db',
+  peach: '#f6dcc3',
+}
 const DEFAULT_WASH =
   'radial-gradient(90% 70% at 12% 38%, #c9b8a0 0%, transparent 62%), radial-gradient(70% 55% at 88% 18%, #f0e1c4 0%, transparent 58%), radial-gradient(80% 50% at 72% 92%, #8fa093 0%, transparent 60%), linear-gradient(165deg, #d9d2c6 0%, #c5cdc8 48%, #b7c0b4 100%)'
+
+/** Warm is the default board color, so it keeps the signature wash. Other picks tint that wash. */
+function washFor(id: string | null | undefined) {
+  const color = id && id !== 'warm' ? BOARD_WASH[id] : undefined
+  if (!color) return DEFAULT_WASH
+  return `radial-gradient(80% 62% at 14% 0%, ${color} 0%, transparent 58%), ${DEFAULT_WASH}`
+}
+
+let photoSample = 0
+
+function sampleLuminance(src: string) {
+  return new Promise<number>((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 16
+      canvas.height = 16
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (!ctx) {
+        resolve(0)
+        return
+      }
+      ctx.drawImage(img, 0, 0, 16, 16)
+      try {
+        const data = ctx.getImageData(0, 0, 16, 16).data
+        let sum = 0
+        const n = data.length / 4
+        for (let i = 0; i < data.length; i += 4) {
+          sum += 0.2126 * (data[i] / 255) + 0.7152 * (data[i + 1] / 255) + 0.0722 * (data[i + 2] / 255)
+        }
+        resolve(n ? sum / n : 1)
+      } catch {
+        resolve(0)
+      }
+    }
+    img.onerror = () => resolve(0)
+    img.src = src
+  })
+}
 
 export function applyTheme(theme: Theme = defaultTheme) {
   const root = document.documentElement
@@ -107,13 +156,28 @@ export function applyTheme(theme: Theme = defaultTheme) {
   }
 }
 
-/** Always the default look. A board photo sits under the glass when set. */
-export function applyBoardChrome(theme: Theme, image: string | null) {
+/** Always the default look. A chosen wash tints the page. A dark photo firms up the scrim and the chrome. */
+export function applyBoardChrome(theme: Theme, image: string | null, wash?: string | null) {
   applyTheme(defaultTheme)
   const root = document.documentElement
   const show = Boolean(image)
-  root.style.setProperty('--board-image', show ? `url("${image}")` : DEFAULT_WASH)
-  root.style.setProperty('--board-scrim', show ? BOARD_SCRIM : 'none')
+  const sample = ++photoSample
+  root.style.setProperty('--board-image', show ? `url("${image}")` : washFor(wash))
+  delete root.dataset.boardPhoto
+  if (!show || !image) {
+    root.style.setProperty('--board-scrim', 'none')
+    return
+  }
+  // Assume a dark photo until the sample comes back, so ink is never flashed on black.
+  root.dataset.boardPhoto = 'dark'
+  root.style.setProperty('--board-scrim', DARK_SCRIM)
+  void sampleLuminance(image).then((lum) => {
+    if (sample !== photoSample) return
+    if (lum >= 0.45) {
+      root.dataset.boardPhoto = 'light'
+      root.style.setProperty('--board-scrim', LIGHT_SCRIM)
+    }
+  })
   void theme
 }
 
