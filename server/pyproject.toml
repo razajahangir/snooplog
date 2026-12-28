@@ -10,7 +10,7 @@ dependencies = [
     "libsql",
     "authlib",
     "itsdangerous",
-    "mcp<2",  # 1.x keeps FastMCP; 2.x renamed it
+    "mcp<3",  # 1.x keeps FastMCP; 2.x renamed it
     "httpx",
     "httpx2>=2.18.2",
 ]
