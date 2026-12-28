@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { brand } from '../../brand'
-import { GlassPanel } from '../../components/GlassPanel'
+import { Panel } from '../../components/Panel'
 import { Logo } from '../../components/Logo'
 import { signInAsDev } from '../../services/users'
 import { useApp } from '../../store/app'
@@ -12,7 +12,7 @@ export function SignIn() {
   return (
     <main className="grid min-h-svh place-items-center px-4 py-6">
       <div className="w-full max-w-[400px]">
-        <GlassPanel large className="w-full rounded-[28px] p-7 text-center sm:p-8">
+        <Panel modal className="w-full rounded-[28px] p-7 text-center sm:p-8">
           <div className="mb-6 flex justify-center">
             <Logo />
           </div>
@@ -44,7 +44,7 @@ export function SignIn() {
               Continue as test user (no Google)
             </button>
           )}
-        </GlassPanel>
+        </Panel>
       </div>
     </main>
   )

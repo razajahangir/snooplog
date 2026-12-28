@@ -5,7 +5,7 @@ import { openDependencies } from '../../lib/deps'
 import { prettyKey } from '../../lib/format'
 import { type Label } from '../../types'
 import { useApp } from '../../store/app'
-import { GlassPanel } from '../../components/GlassPanel'
+import { Panel } from '../../components/Panel'
 import { AcceptanceList } from './AcceptanceList'
 import { CardHeader, CardTabs } from './CardHeader'
 import type { CardTab } from './cardTabs'
@@ -98,10 +98,9 @@ export function CardDrawer({
             exit={{ y: 32, opacity: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <GlassPanel
-              opaque
+            <Panel
               modal
-              className="flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] bg-surface pb-[env(safe-area-inset-bottom)] md:rounded-[26px]"
+              className="flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] pb-[env(safe-area-inset-bottom)] md:rounded-[26px]"
             >
               <div className="flex justify-center pt-2 md:hidden" aria-hidden>
                 <span className="h-1 w-10 rounded-full bg-line" />
@@ -162,7 +161,7 @@ export function CardDrawer({
               </div>
 
               {tab === 'thread' && <ThreadComposer cardId={card.id} />}
-            </GlassPanel>
+            </Panel>
           </motion.aside>
         </div>
       )}

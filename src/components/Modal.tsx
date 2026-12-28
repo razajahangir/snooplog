@@ -2,7 +2,7 @@ import { X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { GlassPanel } from './GlassPanel'
+import { Panel } from './Panel'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -79,7 +79,7 @@ export function Modal({
             exit={{ opacity: 0, y: 12 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
           >
-            <GlassPanel
+            <Panel
               modal
               className="rounded-t-[24px] px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[26px] sm:px-6 sm:pt-5 sm:pb-6"
             >
@@ -100,7 +100,7 @@ export function Modal({
                 </button>
               </div>
               {children}
-            </GlassPanel>
+            </Panel>
           </motion.div>
         </div>
       )}
