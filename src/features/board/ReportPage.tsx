@@ -2,22 +2,18 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { CardDrawer } from '../card/CardDrawer'
 import { prettyKey } from '../../lib/format'
 import { relativeTime } from '../../lib/time'
-import { ModuleChip } from '../../components/ModuleChip'
-import { LANES, MODULE_COLORS } from '../../types'
+import { LANES } from '../../types'
 import { useApp } from '../../store/app'
 
 export function ReportPage() {
   const { boardId = '' } = useParams()
   const cards = useApp((s) => s.cards).filter((c) => c.boardId === boardId)
   const comments = useApp((s) => s.comments)
-  const allModules = useApp((s) => s.modules)
   const events = useApp((s) => s.events).filter((e) => e.boardId === boardId)
   const actors = useApp((s) => s.actors)
   const [params, setParams] = useSearchParams()
   const open = params.get('card')
 
-  const boardModules = allModules.filter((m) => m.boardId === boardId).sort((a, b) => a.order - b.order)
-  const unassigned = cards.filter((c) => !c.moduleId || !boardModules.some((m) => m.id === c.moduleId))
   const done = cards.filter((c) => c.laneId === 'done')
   const decisions = events.filter((e) => e.type === 'decision')
   const openBlockers = comments.filter(
@@ -75,44 +71,6 @@ export function ReportPage() {
               </span>
             ))}
           </div>
-        </section>
-      )}
-
-      {cards.length > 0 && (
-        <section className="rounded-[16px] border border-line bg-surface p-4">
-          <div className="mb-3 flex items-center justify-between text-[12px]">
-            <span className="font-medium text-foreground">Progress by module</span>
-            <span className="text-subtle">done / total cards</span>
-          </div>
-          <ul className="space-y-3">
-            {[
-              ...boardModules.map((m) => ({ key: m.id, module: m, list: cards.filter((c) => c.moduleId === m.id) })),
-              ...(unassigned.length ? [{ key: 'none', module: null, list: unassigned }] : []),
-            ].map(({ key, module, list }) => {
-              const d = list.filter((c) => c.laneId === 'done').length
-              return (
-                <li key={key} className="flex flex-col gap-1.5 sm:grid sm:grid-cols-[minmax(0,1fr)_56px] sm:items-center sm:gap-3 lg:grid-cols-[150px_minmax(0,1fr)_56px]">
-                  {module ? (
-                    <ModuleChip module={module} className="justify-self-start" />
-                  ) : (
-                    <span className="text-[12px] text-subtle">No module</span>
-                  )}
-                  <div className="h-2 overflow-hidden rounded-full bg-bubble" role="img" aria-label={`${d} of ${list.length} done`}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: list.length ? `${(d / list.length) * 100}%` : '0%',
-                        background: module ? MODULE_COLORS[module.color] : 'var(--subtle)',
-                      }}
-                    />
-                  </div>
-                  <span className="text-right font-mono text-[12px] text-muted">
-                    {d}/{list.length}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
         </section>
       )}
 
