@@ -81,7 +81,7 @@ export function CardDrawer({
             type="button"
             tabIndex={-1}
             aria-label="Close card"
-            className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
+            className="absolute inset-0 bg-scrim backdrop-blur-[8px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

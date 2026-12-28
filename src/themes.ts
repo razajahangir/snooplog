@@ -1,102 +1,63 @@
-import { createContext, createElement, useContext, useEffect, type ReactNode } from 'react'
+import { create } from 'zustand'
 
 export type ThemeMode = 'light' | 'dark'
 
-export type ThemeTokens = {
-  background: string
-  foreground: string
-  muted: string
-  subtle: string
-  panel: string
-  surface: string
-  hover: string
-  line: string
-  accent: string
-  primary: string
-  'primary-fg': string
-  brand: string
-  'brand-fg': string
-  danger: string
-  'brand-soft': string
-  'danger-soft': string
-  bubble: string
-  code: string
-  scroll: string
-  'lane-backlog': string
-  'lane-todo': string
-  'lane-in_progress': string
-  'lane-blocked': string
-  'lane-review': string
-  'lane-done': string
+/** The boot script in index.html reads the same key, so the first paint is already in the right mode. */
+const STORAGE_KEY = 'snooplog.theme'
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+function savedMode(): ThemeMode | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved === 'light' || saved === 'dark' ? saved : null
+  } catch {
+    return null
+  }
 }
 
-export type Theme = {
-  id: string
-  name: string
+/** The mode picked in the app wins. Until one is picked, follow the device. */
+function currentMode(): ThemeMode {
+  return savedMode() ?? (darkQuery.matches ? 'dark' : 'light')
+}
+
+type ThemeState = {
   mode: ThemeMode
-  blurb: string
-  image?: boolean
-  tokens: ThemeTokens
+  setMode: (mode: ThemeMode) => void
 }
 
-/** One look until themes come back one by one. Warm paper + mint, shared by glass and fields. */
-export const defaultTheme: Theme = {
-  id: 'paper-mint',
-  name: 'Paper Mint',
-  mode: 'light',
-  blurb: 'Warm paper, glass chrome.',
-  image: true,
-  tokens: {
-    background: '#f3efe4',
-    foreground: '#151a17',
-    muted: '#3f4642',
-    subtle: '#5c635e',
-    panel: '#f7f3ea',
-    surface: '#faf7f0',
-    hover: '#ebe5d6',
-    line: '#8f8774',
-    accent: '#151a17',
-    primary: '#151a17',
-    'primary-fg': '#faf7f0',
-    brand: '#127a55',
-    'brand-fg': '#ffffff',
-    'brand-soft': '#d8efe4',
-    danger: '#b3322a',
-    'danger-soft': '#fae3e0',
-    bubble: '#efe9dc',
-    code: '#e4ddd0',
-    scroll: '#b5ae9c',
-    'lane-backlog': '#7a70d1',
-    'lane-todo': '#3f8fd6',
-    'lane-in_progress': '#c06e16',
-    'lane-blocked': '#c0392b',
-    'lane-review': '#a85cc9',
-    'lane-done': '#2fa070',
+/** Light or dark for the whole app, on every board. The colors live in index.css under `data-mode`. */
+export const useTheme = create<ThemeState>((set) => ({
+  mode: currentMode(),
+  setMode: (mode) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, mode)
+    } catch {
+      // ignore storage errors
+    }
+    set({ mode })
   },
+}))
+
+function paintMode(mode: ThemeMode) {
+  document.documentElement.dataset.mode = mode
 }
 
-/** Light photos keep their color. Dark ones get a stronger paper veil so ink still clears. */
-const LIGHT_SCRIM =
-  'linear-gradient(color-mix(in srgb, var(--background) 42%, transparent), color-mix(in srgb, var(--background) 42%, transparent))'
-const DARK_SCRIM =
-  'linear-gradient(color-mix(in srgb, var(--background) 64%, transparent), color-mix(in srgb, var(--background) 64%, transparent))'
-const BOARD_WASH: Record<string, string> = {
-  warm: '#efe6d2',
-  mint: '#d6eee2',
-  dusk: '#dcd8f3',
-  paper: '#e9e6db',
-  peach: '#f6dcc3',
-}
+paintMode(useTheme.getState().mode)
+useTheme.subscribe((s) => paintMode(s.mode))
 
-function washFor(id: string | null | undefined) {
-  if (id && BOARD_WASH[id]) return BOARD_WASH[id]
-  return defaultTheme.tokens.background
-}
+// Follow the device until a mode is picked, and keep other open tabs in step.
+darkQuery.addEventListener('change', () => {
+  if (!savedMode()) useTheme.setState({ mode: currentMode() })
+})
+window.addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY || e.key === null) useTheme.setState({ mode: currentMode() })
+})
 
 let photoSample = 0
 
+/** Average brightness of a photo from 0 to 1, or null when it cannot be read. */
 function sampleLuminance(src: string) {
-  return new Promise<number>((resolve) => {
+  return new Promise<number | null>((resolve) => {
     const img = new Image()
     img.onload = () => {
       const canvas = document.createElement('canvas')
@@ -104,7 +65,7 @@ function sampleLuminance(src: string) {
       canvas.height = 16
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
       if (!ctx) {
-        resolve(0)
+        resolve(null)
         return
       }
       ctx.drawImage(img, 0, 0, 16, 16)
@@ -115,81 +76,33 @@ function sampleLuminance(src: string) {
         for (let i = 0; i < data.length; i += 4) {
           sum += 0.2126 * (data[i] / 255) + 0.7152 * (data[i + 1] / 255) + 0.0722 * (data[i + 2] / 255)
         }
-        resolve(n ? sum / n : 1)
+        resolve(n ? sum / n : null)
       } catch {
-        resolve(0)
+        resolve(null)
       }
     }
-    img.onerror = () => resolve(0)
+    img.onerror = () => resolve(null)
     img.src = src
   })
 }
 
-export function applyTheme(theme: Theme = defaultTheme) {
+/**
+ * A board's chosen color tints the page and its photo sits behind it, in both modes.
+ * `data-board-photo` says how bright the photo is; index.css picks the veil that keeps text readable.
+ */
+export function applyBoardChrome(image: string | null, wash?: string | null) {
   const root = document.documentElement
-  root.setAttribute('data-theme', theme.id)
-  root.setAttribute('data-mode', theme.mode)
-  for (const [key, value] of Object.entries(theme.tokens)) {
-    root.style.setProperty(`--${key}`, value)
-  }
-  root.style.setProperty(
-    '--panel',
-    `color-mix(in srgb, ${theme.tokens.panel} 42%, transparent)`,
-  )
-  root.style.setProperty('--glass-tint', 'color-mix(in srgb, white 24%, transparent)')
-  root.style.setProperty('--glass-modal-tint', 'color-mix(in srgb, white 56%, transparent)')
-  if (!root.style.getPropertyValue('--board-wash')) {
-    root.style.setProperty('--board-wash', theme.tokens.background)
-    root.style.setProperty('--board-image', 'none')
-    root.style.setProperty('--board-scrim', 'none')
-  }
-}
-
-/** Always the default look. A chosen color tints the page. A dark photo firms up the scrim and the chrome. */
-export function applyBoardChrome(theme: Theme, image: string | null, wash?: string | null) {
-  applyTheme(defaultTheme)
-  const root = document.documentElement
-  const show = Boolean(image)
   const sample = ++photoSample
-  root.style.setProperty('--board-wash', washFor(wash))
-  root.style.setProperty('--board-image', show ? `url("${image}")` : 'none')
-  delete root.dataset.boardPhoto
-  if (!show || !image) {
-    root.style.setProperty('--board-scrim', 'none')
+  root.style.setProperty('--board-wash', wash ? `var(--wash-${wash}, var(--background))` : 'var(--background)')
+  root.style.setProperty('--board-image', image ? `url("${image}")` : 'none')
+  if (!image) {
+    delete root.dataset.boardPhoto
     return
   }
-  // Assume a dark photo until the sample comes back, so ink is never flashed on black.
-  root.dataset.boardPhoto = 'dark'
-  root.style.setProperty('--board-scrim', DARK_SCRIM)
+  // The strong veil stays on until the sample comes back, so text is never flashed on a clashing photo.
+  root.dataset.boardPhoto = 'pending'
   void sampleLuminance(image).then((lum) => {
-    if (sample !== photoSample) return
-    if (lum >= 0.45) {
-      root.dataset.boardPhoto = 'light'
-      root.style.setProperty('--board-scrim', LIGHT_SCRIM)
-    }
+    if (sample !== photoSample || lum === null) return
+    root.dataset.boardPhoto = lum >= 0.45 ? 'light' : 'dark'
   })
-  void theme
 }
-
-type ThemeContextValue = {
-  theme: Theme
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null)
-
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    if (document.documentElement.dataset.boardChrome === '1') return
-    applyTheme(defaultTheme)
-  }, [])
-
-  return createElement(ThemeContext.Provider, { value: { theme: defaultTheme } }, children)
-}
-
-export function useTheme() {
-  const ctx = useContext(ThemeContext)
-  if (!ctx) throw new Error('useTheme must be used within ThemeProvider')
-  return ctx
-}
-
-if (typeof document !== 'undefined') applyTheme(defaultTheme)

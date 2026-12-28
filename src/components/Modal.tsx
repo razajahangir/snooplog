@@ -62,7 +62,7 @@ export function Modal({
             type="button"
             tabIndex={-1}
             aria-label="Dismiss"
-            className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
+            className="absolute inset-0 bg-scrim backdrop-blur-[8px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -94,7 +94,7 @@ export function Modal({
                   type="button"
                   aria-label="Close"
                   onClick={onClose}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/45 text-muted transition-colors hover:bg-white/75 hover:text-foreground sm:h-8 sm:w-8"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-veil/45 text-muted transition-colors hover:bg-veil/75 hover:text-foreground sm:h-8 sm:w-8"
                 >
                   <X className="h-4 w-4" />
                 </button>

@@ -59,7 +59,7 @@ export function LaneTabs({
             <span
               className={`rounded-full px-2 py-[1px] font-mono text-[11px] ${
                 count > 0 && lane.id === 'blocked'
-                  ? 'bg-danger font-semibold text-white'
+                  ? 'bg-danger font-semibold text-primary-fg'
                   : count > 0 && lane.id === 'review'
                     ? 'bg-brand font-semibold text-brand-fg'
                     : active

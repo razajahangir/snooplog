@@ -111,7 +111,7 @@ export function CardTabs({
             {count > 0 && (
               <span
                 className={`rounded-full px-1.5 py-[1px] font-mono text-[11px] ${
-                  alert ? 'bg-danger text-white' : 'bg-bubble text-muted'
+                  alert ? 'bg-danger text-primary-fg' : 'bg-bubble text-muted'
                 }`}
               >
                 {count}

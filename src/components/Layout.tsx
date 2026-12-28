@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { Plus, Search } from 'lucide-react'
 import { brand } from '../brand'
-import { applyBoardChrome, defaultTheme } from '../themes'
+import { applyBoardChrome } from '../themes'
 import { AccountMenu } from './AccountMenu'
 import { CommandPalette } from './CommandPalette'
 import { DesktopSidebar, MobileSidebar } from './Sidebar'
@@ -46,15 +46,9 @@ export function Layout() {
 
   const boardImage = board?.backgroundImage ?? null
   useLayoutEffect(() => {
-    const root = document.documentElement
-    if (boardId) root.dataset.boardChrome = '1'
-    else delete root.dataset.boardChrome
-    applyBoardChrome(defaultTheme, boardId ? boardImage : null, boardId ? (board?.background ?? null) : null)
-    return () => {
-      delete root.dataset.boardChrome
-      applyBoardChrome(defaultTheme, null)
-    }
-  }, [boardId, boardImage, board?.background])
+    applyBoardChrome(boardImage, board?.background)
+    return () => applyBoardChrome(null)
+  }, [boardImage, board?.background])
 
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -102,7 +96,7 @@ export function Layout() {
       <DesktopSidebar boardId={boardId} now={now} open={sidebarOpen} onToggle={toggleSidebar} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="app-chrome shrink-0 border-b border-white/40 bg-white/24 backdrop-blur-[20px] saturate-[1.18]">
+        <div className="app-chrome shrink-0 border-b border-veil/40 bg-veil/24 backdrop-blur-[20px] saturate-[1.18]">
           <header className="flex min-h-[56px] items-center gap-2 px-3 py-1 md:h-[52px] md:min-h-0 md:gap-2.5 md:px-5 md:py-0">
             <div className="shrink-0 md:hidden">
               <SidebarLogoToggle onClick={() => setMenuOpen(true)} label="Open sidebar" />
@@ -119,7 +113,7 @@ export function Layout() {
                 type="button"
                 onClick={() => setPalette(true)}
                 aria-label="Search or jump to"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/35 text-[12px] text-subtle transition-colors hover:bg-white/50 md:flex md:h-8 md:w-auto md:items-center md:gap-2 md:px-3 lg:min-w-[210px]"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-veil/35 text-[12px] text-subtle transition-colors hover:bg-veil/50 md:flex md:h-8 md:w-auto md:items-center md:gap-2 md:px-3 lg:min-w-[210px]"
               >
                 <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Search or jump to…</span>

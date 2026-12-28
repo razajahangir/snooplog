@@ -87,7 +87,7 @@ function SidebarBody({ boardId, now }: { boardId: string | undefined; now: numbe
       )}
 
       <div className="mt-auto pt-5">
-        <div className="rounded-[16px] border border-white/30 bg-white/25 p-3">
+        <div className="rounded-[16px] border border-veil/30 bg-veil/25 p-3">
           <p className="flex items-center gap-2 text-[12px] font-medium text-foreground">
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${
@@ -123,7 +123,7 @@ function BackLink({ onClick }: { onClick?: () => void }) {
       to="/"
       end
       onClick={onClick}
-      className="flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-white/20 md:h-10 md:min-h-0"
+      className="flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-veil/20 md:h-10 md:min-h-0"
     >
       <ArrowLeft className="h-4 w-4 shrink-0" style={{ color: 'var(--brand)' }} />
       Back to boards
@@ -147,14 +147,14 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="Sidebar navigation"
-      className={`app-chrome hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/45 bg-white/32 backdrop-blur-[24px] saturate-[1.2] transition-[width] duration-200 ease-out md:flex ${
+      className={`app-chrome hidden h-full shrink-0 flex-col overflow-hidden border-r border-veil/45 bg-veil/32 backdrop-blur-[24px] saturate-[1.2] transition-[width] duration-200 ease-out md:flex ${
         open ? 'w-[232px]' : 'w-[52px]'
       }`}
     >
       {open ? (
         <div className="flex h-full w-[232px] shrink-0 flex-col">
           <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
-            <NavLink to="/" end className="rounded-[10px] px-1.5 py-1 transition-colors hover:bg-white/25">
+            <NavLink to="/" end className="rounded-[10px] px-1.5 py-1 transition-colors hover:bg-veil/25">
               <Logo />
             </NavLink>
             <button
@@ -162,7 +162,7 @@ export function DesktopSidebar({
               onClick={onToggle}
               aria-label="Close sidebar"
               title="Close sidebar ([)"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-white/25 hover:text-foreground md:h-8 md:w-8"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-veil/25 hover:text-foreground md:h-8 md:w-8"
             >
               <PanelLeft className="h-[18px] w-[18px]" />
             </button>
@@ -223,7 +223,7 @@ function CollapsedRail({
         </NavLink>
         {boardId && (
           <>
-            <div className="my-1.5 h-px w-6 bg-white/35" />
+            <div className="my-1.5 h-px w-6 bg-veil/35" />
             {BOARD_NAV.map((item) => {
               const Icon = item.icon
               return (
@@ -251,7 +251,7 @@ function CollapsedRail({
           to={boardId ? `/b/${boardId}/settings?tab=agent` : '/'}
           title={status}
           aria-label="Agent status"
-          className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-white/20"
+          className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-veil/20"
         >
           <span
             className={`h-2.5 w-2.5 rounded-full ${
@@ -282,7 +282,7 @@ export function MobileSidebar({
           <motion.button
             type="button"
             aria-label="Close navigation"
-            className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
+            className="absolute inset-0 bg-scrim backdrop-blur-[8px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

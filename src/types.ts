@@ -4,14 +4,15 @@ export type ActorKind = 'human' | 'agent'
 
 export type LabelColor = 'blue' | 'purple' | 'green' | 'orange' | 'red' | 'pink' | 'gray'
 
+/** `light-dark()` follows the app's light or dark mode. */
 export const LABEL_COLORS: Record<LabelColor, { bg: string; fg: string; dot: string }> = {
-  blue: { bg: '#dce9f7', fg: '#1d4e80', dot: '#3f8fd6' },
-  purple: { bg: '#ede2f5', fg: '#5b2a78', dot: '#a85cc9' },
-  green: { bg: '#dff2e8', fg: '#0f5c40', dot: '#2fa070' },
-  orange: { bg: '#fbe6d0', fg: '#7a3f08', dot: '#c06e16' },
-  red: { bg: '#fae3e0', fg: '#8a241d', dot: '#c0392b' },
-  pink: { bg: '#f9e0ec', fg: '#8a2459', dot: '#d0568f' },
-  gray: { bg: '#e6e4dc', fg: '#3f4642', dot: '#7b817c' },
+  blue: { bg: 'light-dark(#dce9f7, #1c3145)', fg: 'light-dark(#1d4e80, #a9d0f5)', dot: '#3f8fd6' },
+  purple: { bg: 'light-dark(#ede2f5, #36243f)', fg: 'light-dark(#5b2a78, #dcb6ee)', dot: '#a85cc9' },
+  green: { bg: 'light-dark(#dff2e8, #1a3a2c)', fg: 'light-dark(#0f5c40, #9adfc0)', dot: '#2fa070' },
+  orange: { bg: 'light-dark(#fbe6d0, #42290f)', fg: 'light-dark(#7a3f08, #f3bd85)', dot: '#c06e16' },
+  red: { bg: 'light-dark(#fae3e0, #46241f)', fg: 'light-dark(#8a241d, #f5b0a8)', dot: '#c0392b' },
+  pink: { bg: 'light-dark(#f9e0ec, #42202f)', fg: 'light-dark(#8a2459, #f3b0cf)', dot: '#d0568f' },
+  gray: { bg: 'light-dark(#e6e4dc, #2f3532)', fg: 'light-dark(#3f4642, #c3c9c2)', dot: '#7b817c' },
 }
 
 export type EventType =

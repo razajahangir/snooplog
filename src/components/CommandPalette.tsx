@@ -93,7 +93,7 @@ export function CommandPalette() {
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-[#151a17]/14 backdrop-blur-[8px]"
+        className="absolute inset-0 bg-scrim backdrop-blur-[8px]"
         aria-label="Dismiss"
         onClick={() => setOpen(false)}
       />

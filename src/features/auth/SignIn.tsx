@@ -39,7 +39,7 @@ export function SignIn() {
             <button
               type="button"
               onClick={signInAsDev}
-              className="mt-2.5 h-11 w-full rounded-full text-[13px] text-muted transition-colors hover:bg-white/30 hover:text-foreground"
+              className="mt-2.5 h-11 w-full rounded-full text-[13px] text-muted transition-colors hover:bg-veil/30 hover:text-foreground"
             >
               Continue as test user (no Google)
             </button>

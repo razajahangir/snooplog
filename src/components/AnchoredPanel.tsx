@@ -53,7 +53,7 @@ export function AnchoredPanel({
       className="fixed z-[80]"
       style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom }}
     >
-      <GlassPanel className="max-h-[240px] overflow-y-auto rounded-[16px] border border-white/50 p-1 shadow-[0_12px_32px_rgba(21,26,23,0.12)]">
+      <GlassPanel className="max-h-[240px] overflow-y-auto rounded-[16px] border border-veil/50 p-1 shadow-[0_12px_32px_rgba(21,26,23,0.12)]">
         {children}
       </GlassPanel>
     </div>,

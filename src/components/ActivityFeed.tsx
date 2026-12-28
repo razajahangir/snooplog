@@ -41,7 +41,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
                 if (e.cardId) nav(`/b/${boardId}?card=${e.cardId}`)
                 else nav(`/b/${boardId}/trail`)
               }}
-              className="flex w-full items-baseline gap-2.5 rounded-[8px] px-1.5 py-1 text-left text-[12px] leading-snug transition-colors hover:bg-white/45"
+              className="flex w-full items-baseline gap-2.5 rounded-[8px] px-1.5 py-1 text-left text-[12px] leading-snug transition-colors hover:bg-veil/45"
             >
               <span className="w-7 shrink-0 font-mono text-[11px] text-subtle">{shortTime(e.at)}</span>
               <span className="min-w-0 flex-1 truncate text-muted">
@@ -93,7 +93,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
               </Link>
               <button
                 type="button"
-                className="rounded-full p-1 text-subtle transition-colors hover:bg-white/40 hover:text-foreground"
+                className="rounded-full p-1 text-subtle transition-colors hover:bg-veil/40 hover:text-foreground"
                 onClick={() => setOpen(false)}
                 aria-label="Hide activity"
               >
@@ -133,7 +133,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
                 </Link>
                 <button
                   type="button"
-                  className="grid h-11 w-11 place-items-center rounded-full text-subtle transition-colors hover:bg-white/40 hover:text-foreground"
+                  className="grid h-11 w-11 place-items-center rounded-full text-subtle transition-colors hover:bg-veil/40 hover:text-foreground"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Hide activity"
                 >

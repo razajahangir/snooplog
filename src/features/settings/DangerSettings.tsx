@@ -106,14 +106,14 @@ export function DangerSettings({ boardId }: { boardId: string }) {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-white/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-white/80 hover:text-foreground sm:min-w-[96px]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-veil/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-veil/80 hover:text-foreground sm:min-w-[96px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={working || confirmName !== board.name}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-danger px-5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-40 sm:min-w-[160px]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-danger px-5 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-40 sm:min-w-[160px]"
             >
               {working ? 'Deleting…' : 'Delete forever'}
             </button>

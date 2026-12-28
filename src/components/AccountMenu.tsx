@@ -1,12 +1,16 @@
-import { LogOut } from 'lucide-react'
+import { LogOut, Moon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useApp } from '../store/app'
+import { useTheme } from '../themes'
 import { AnchoredPanel } from './AnchoredPanel'
+import { Switch } from './Switch'
 
-/** Avatar button in the top bar: name, email and sign out. */
+/** Avatar button in the top bar: name, email, dark mode and sign out. */
 export function AccountMenu() {
   const user = useApp((s) => s.user)
   const signOut = useApp((s) => s.signOut)
+  const mode = useTheme((s) => s.mode)
+  const setMode = useTheme((s) => s.setMode)
   const [open, setOpen] = useState(false)
   const btn = useRef<HTMLButtonElement | null>(null)
   if (!user) return null
@@ -25,7 +29,7 @@ export function AccountMenu() {
         aria-label="Account menu"
         aria-expanded={open}
         title={user.name}
-        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-white/45 bg-white/40 text-[12px] font-medium text-foreground transition-colors hover:bg-white/60 md:h-8 md:w-8 md:text-[11px]"
+        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-veil/45 bg-veil/40 text-[12px] font-medium text-foreground transition-colors hover:bg-veil/60 md:h-8 md:w-8 md:text-[11px]"
       >
         {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
       </button>
@@ -34,6 +38,11 @@ export function AccountMenu() {
           <div className="px-2.5 py-2">
             <p className="truncate text-[13px] font-medium text-foreground">{user.name}</p>
             <p className="truncate text-[11px] text-subtle">{user.email}</p>
+          </div>
+          <div className="flex min-h-11 items-center gap-2 px-2.5 text-[13px] text-foreground">
+            <Moon className="h-3.5 w-3.5 text-muted" />
+            <span className="flex-1">Dark mode</span>
+            <Switch checked={mode === 'dark'} onChange={(on) => setMode(on ? 'dark' : 'light')} label="Dark mode" />
           </div>
           <button
             type="button"

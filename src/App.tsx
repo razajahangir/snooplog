@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { NotFound } from './components/NotFound'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'motion/react'
-import { ThemeProvider } from './themes'
 import { Layout } from './components/Layout'
 import { BoardsHome } from './features/board/BoardsHome'
 import { BoardPage } from './features/board/BoardPage'
@@ -63,12 +62,10 @@ function Boot() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <MotionConfig reducedMotion="user">
-        <BrowserRouter>
-          <Boot />
-        </BrowserRouter>
-      </MotionConfig>
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <Boot />
+      </BrowserRouter>
+    </MotionConfig>
   )
 }

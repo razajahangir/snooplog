@@ -212,7 +212,7 @@ export function BoardsHome() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-white/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-white/80 hover:text-foreground sm:min-w-[96px]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-veil/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-veil/80 hover:text-foreground sm:min-w-[96px]"
             >
               Cancel
             </button>

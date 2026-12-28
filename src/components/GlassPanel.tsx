@@ -36,6 +36,9 @@ const MODAL_OPTICS: Partial<GlassOptics> = {
   specular: 0.92,
 }
 
+/** The lens adds white light by default, which would wash out light text on dark glass. */
+const DARK_LIGHTING: Partial<GlassOptics> = { sheen: 0.16, glow: 0.04, brightness: 0, specular: 0.2 }
+
 function useReducedTransparency() {
   const [reduce, setReduce] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-transparency: reduce)').matches,
@@ -69,7 +72,7 @@ export function GlassPanel({
   modal?: boolean
   children?: ReactNode
 }) {
-  const { theme } = useTheme()
+  const dark = useTheme((s) => s.mode === 'dark')
   const reduce = useReducedTransparency()
   const photo = useBoardPhoto()
 
@@ -81,15 +84,16 @@ export function GlassPanel({
     )
   }
 
+  const optics = modal ? MODAL_OPTICS : OPTICS
   const refract = large && photo ? <img src={photo} alt="" /> : undefined
 
   return (
     <Glass
       className={`block h-full min-h-0 w-full min-w-0 ${modal ? 'modal-glass-frame' : ''}`}
       style={{ background: modal ? 'var(--glass-modal-tint)' : 'var(--glass-tint)' }}
-      optics={modal ? MODAL_OPTICS : OPTICS}
+      optics={dark ? { ...optics, ...DARK_LIGHTING } : optics}
       refract={refract}
-      behind={theme.tokens.background}
+      behind="var(--background)"
     >
       <div
         className={`relative h-full min-h-0 w-full min-w-0 ${modal ? 'modal-glass' : ''} ${className}`}

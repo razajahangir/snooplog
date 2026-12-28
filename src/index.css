@@ -23,6 +23,8 @@
   --color-brand-soft: var(--brand-soft);
   --color-danger-soft: var(--danger-soft);
   --color-scroll: var(--scroll);
+  --color-veil: var(--veil);
+  --color-scrim: var(--scrim);
 }
 
 :root {
@@ -46,6 +48,14 @@
   --bubble: #efe9dc;
   --code: #e4ddd0;
   --scroll: #b5ae9c;
+  /* See-through layer on glass chrome (used as veil/NN) and the dim behind dialogs. */
+  --veil: #ffffff;
+  --scrim: rgba(21, 26, 23, 0.14);
+  --wash-warm: #efe6d2;
+  --wash-mint: #d6eee2;
+  --wash-dusk: #dcd8f3;
+  --wash-paper: #e9e6db;
+  --wash-peach: #f6dcc3;
   --glass-tint: color-mix(in srgb, white 24%, transparent);
   --glass-modal-tint: color-mix(in srgb, white 56%, transparent);
   --lane-backlog: #7a70d1;
@@ -65,6 +75,44 @@
   --mark-ear: 0.35;
   --mark-blush: 0.45;
   --mark-snout: 0.08;
+}
+
+html[data-mode='dark'] {
+  color-scheme: dark;
+  --background: #141816;
+  --foreground: #ece8dd;
+  --muted: #bcc2bb;
+  --subtle: #98a199;
+  --panel: color-mix(in srgb, #1d2220 42%, transparent);
+  --surface: #1d2220;
+  --hover: #2b322e;
+  --line: #4f5953;
+  --accent: #ece8dd;
+  --primary: #ece8dd;
+  --primary-fg: #151a17;
+  --brand: #4cc08f;
+  --brand-fg: #0f1512;
+  --brand-soft: #1f3f31;
+  --danger: #f08a80;
+  --danger-soft: #46241f;
+  --bubble: #272d2a;
+  --code: #2c332f;
+  --scroll: #4f5953;
+  --veil: #5f6d66;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --wash-warm: #221d13;
+  --wash-mint: #12231b;
+  --wash-dusk: #1c1a2b;
+  --wash-paper: #1b1d1a;
+  --wash-peach: #281b11;
+  --glass-tint: color-mix(in srgb, #1d2220 72%, transparent);
+  --glass-modal-tint: color-mix(in srgb, #1d2220 90%, transparent);
+  --lane-backlog: #9d94ea;
+  --lane-todo: #62aaea;
+  --lane-in_progress: #e2954a;
+  --lane-blocked: #ec7467;
+  --lane-review: #c585e0;
+  --lane-done: #4cc08f;
 }
 
 html,
@@ -128,8 +176,23 @@ body {
   }
 }
 
-/* Glass chrome stays see-through on the paper. A dark board photo makes it solid. */
-html[data-board-photo='dark'] .app-chrome {
+/* A photo close to the page tone keeps its color. One that clashes with the text gets a stronger veil and solid chrome. */
+html[data-board-photo] {
+  --board-veil: color-mix(in srgb, var(--background) 42%, transparent);
+  --board-scrim: linear-gradient(var(--board-veil), var(--board-veil));
+}
+html[data-board-photo='pending'],
+html:not([data-mode='dark'])[data-board-photo='dark'],
+html[data-mode='dark'][data-board-photo='light'] {
+  --board-veil: color-mix(in srgb, var(--background) 64%, transparent);
+}
+/* Light text loses contrast faster than dark text does, so dark mode needs more veil. */
+html[data-mode='dark']:is([data-board-photo='pending'], [data-board-photo='light']) {
+  --board-veil: color-mix(in srgb, var(--background) 84%, transparent);
+}
+html[data-board-photo='pending'] .app-chrome,
+html:not([data-mode='dark'])[data-board-photo='dark'] .app-chrome,
+html[data-mode='dark'][data-board-photo='light'] .app-chrome {
   background-color: color-mix(in srgb, var(--surface) 92%, transparent);
   border-color: color-mix(in srgb, var(--line) 80%, transparent);
 }
@@ -176,6 +239,34 @@ html[data-board-photo='dark'] .app-chrome {
     0 2px 8px rgba(21, 26, 23, 0.06);
 }
 
+html[data-mode='dark'] .modal-glass {
+  border-color: rgba(255, 255, 255, 0.12);
+  --foreground: #f2eee4;
+  --muted: #c4cac3;
+  --subtle: #a2aba4;
+  --line: rgba(255, 255, 255, 0.16);
+  --hover: rgba(255, 255, 255, 0.08);
+  --bubble: rgba(255, 255, 255, 0.07);
+  --code: rgba(255, 255, 255, 0.1);
+  --surface: #262c29;
+}
+
+html[data-mode='dark'] .modal-glass .field {
+  background-color: #161a18;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+
+html[data-mode='dark'] .modal-glass .field:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+html[data-mode='dark'] .modal-glass .field:focus,
+html[data-mode='dark'] .modal-glass .field:focus-visible {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--foreground);
+}
+
 .drawer-glass {
   background: color-mix(in srgb, var(--surface) 97%, transparent);
   backdrop-filter: blur(20px) saturate(1.1);
@@ -184,6 +275,11 @@ html[data-board-photo='dark'] .app-chrome {
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.7) inset,
     0 18px 50px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+html[data-mode='dark'] .drawer-glass {
+  border-color: var(--line);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -250,6 +346,9 @@ select.field {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235c635e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
+}
+html[data-mode='dark'] select.field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2398a199' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
 }
 .field-btn {
   display: grid;
@@ -369,19 +468,19 @@ pre {
 }
 
 [data-bg='warm'] {
-  background: #efe6d2;
+  background: var(--wash-warm);
 }
 [data-bg='mint'] {
-  background: #d6eee2;
+  background: var(--wash-mint);
 }
 [data-bg='dusk'] {
-  background: #dcd8f3;
+  background: var(--wash-dusk);
 }
 [data-bg='paper'] {
-  background: #e9e6db;
+  background: var(--wash-paper);
 }
 [data-bg='peach'] {
-  background: #f6dcc3;
+  background: var(--wash-peach);
 }
 
 /* Plan editor: live-preview markdown (CodeMirror) on the theme tokens */

@@ -12,38 +12,15 @@
       rel="stylesheet"
     />
     <script>
-      (function () {
-        var t = {
-          background: '#f3efe4',
-          foreground: '#151a17',
-          muted: '#3f4642',
-          subtle: '#5c635e',
-          panel: 'color-mix(in srgb, #f7f3ea 42%, transparent)',
-          surface: '#faf7f0',
-          hover: '#ebe5d6',
-          line: '#8f8774',
-          accent: '#151a17',
-          primary: '#151a17',
-          'primary-fg': '#faf7f0',
-          brand: '#127a55',
-          'brand-fg': '#ffffff',
-          'brand-soft': '#d8efe4',
-          danger: '#b3322a',
-          'danger-soft': '#fae3e0',
-          bubble: '#efe9dc',
-          code: '#e4ddd0',
-          scroll: '#b5ae9c',
-          'lane-backlog': '#7a70d1',
-          'lane-todo': '#3f8fd6',
-          'lane-in_progress': '#c06e16',
-          'lane-blocked': '#c0392b',
-          'lane-review': '#a85cc9',
-          'lane-done': '#2fa070',
-        }
-        var r = document.documentElement
-        r.setAttribute('data-theme', 'paper-mint')
-        r.setAttribute('data-mode', 'light')
-        for (var k in t) r.style.setProperty('--' + k, t[k])
+      // Pick light or dark before the first paint. Same rule as src/themes.ts.
+      ;(function () {
+        var mode = null
+        try {
+          mode = localStorage.getItem('snooplog.theme')
+        } catch (e) {}
+        if (mode !== 'light' && mode !== 'dark')
+          mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.mode = mode
       })()
     </script>
   </head>

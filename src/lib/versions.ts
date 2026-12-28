@@ -5,14 +5,14 @@ export type VersionColor = { name: string; bg: string; bar: string; fg: string }
 
 /** One palette for every place a plan version shows up (plan, sidebar, trail, feed). v1 is the neutral "original". */
 const PALETTE: VersionColor[] = [
-  { name: 'Original', bg: '#eeece3', bar: '#8a8f8a', fg: '#3f4642' },
-  { name: 'Green', bg: '#dff2e8', bar: '#2fa070', fg: '#0f5c40' },
-  { name: 'Lime', bg: '#eaf3cf', bar: '#8aa82a', fg: '#4a5e0c' },
-  { name: 'Amber', bg: '#fbeccb', bar: '#d9a21b', fg: '#6b4a05' },
-  { name: 'Coral', bg: '#fbdfd6', bar: '#d9694a', fg: '#7a2f19' },
-  { name: 'Violet', bg: '#e9e0f6', bar: '#8a64c8', fg: '#4d2f86' },
-  { name: 'Blue', bg: '#dce9f7', bar: '#3f8fd6', fg: '#1d4e80' },
-  { name: 'Pink', bg: '#f8dfea', bar: '#d0568f', fg: '#8a2459' },
+  { name: 'Original', bg: 'light-dark(#eeece3, #2a2f2c)', bar: '#8a8f8a', fg: 'light-dark(#3f4642, #c3c9c2)' },
+  { name: 'Green', bg: 'light-dark(#dff2e8, #1a3a2c)', bar: '#2fa070', fg: 'light-dark(#0f5c40, #9adfc0)' },
+  { name: 'Lime', bg: 'light-dark(#eaf3cf, #2c3514)', bar: '#8aa82a', fg: 'light-dark(#4a5e0c, #cfe08c)' },
+  { name: 'Amber', bg: 'light-dark(#fbeccb, #3d2f0e)', bar: '#d9a21b', fg: 'light-dark(#6b4a05, #f0cf82)' },
+  { name: 'Coral', bg: 'light-dark(#fbdfd6, #44251b)', bar: '#d9694a', fg: 'light-dark(#7a2f19, #f5b7a3)' },
+  { name: 'Violet', bg: 'light-dark(#e9e0f6, #2e2442)', bar: '#8a64c8', fg: 'light-dark(#4d2f86, #cdb5f3)' },
+  { name: 'Blue', bg: 'light-dark(#dce9f7, #1c3145)', bar: '#3f8fd6', fg: 'light-dark(#1d4e80, #a9d0f5)' },
+  { name: 'Pink', bg: 'light-dark(#f8dfea, #42202f)', bar: '#d0568f', fg: 'light-dark(#8a2459, #f3b0cf)' },
 ]
 
 export function versionColor(version: number): VersionColor {

@@ -82,13 +82,11 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 - `server/`: FastAPI server with the REST API, the MCP endpoint at `/mcp` and live updates over SSE. Data is in SQLite, or Turso for hosting. See [`server/README.md`](server/README.md) for tests and deployment settings.
 - Real sign-in uses Google OAuth: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env` and set `DEV_LOGIN=false`. Add `http://localhost:5173/api/auth/callback` as a redirect URI.
 
-## Add a theme
+## Light and dark mode
 
-1. Open `src/themes.ts`.
-2. Push one object onto `themes` with `id`, `name`, `mode`, and the same `tokens` keys as `paper-mint`.
-3. Select it by writing that `id` to `localStorage.theme` (or wire a picker later).
+The **Dark mode** switch is in the account menu (top right). It applies to the whole app and every board, and is saved in this browser. Until you use it, the app follows your device.
 
-The boot script in `index.html` paints `paper-mint` before React loads so the first paint has no flash. If you add a dark theme, copy its tokens into that script too (or branch on `localStorage.theme`).
+Both sets of colors are in `src/index.css`: `:root` is light and `html[data-mode='dark']` is dark. `src/themes.ts` picks the mode, and a small script in `index.html` picks the same one before the first paint.
 
 ## Docs
 
