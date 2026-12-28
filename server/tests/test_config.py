@@ -25,6 +25,14 @@ def test_load_settings_reads_secret_key(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.cookie_secure is False
 
 
+def test_frontend_url_drops_a_trailing_slash(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("FRONTEND_URL", "https://app.snooplog.dev/")
+    settings = load_settings()
+    assert settings.frontend_url == "https://app.snooplog.dev"
+
+
 def test_allowed_hosts_accept_urls_and_production_names(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SECRET_KEY", "test-secret")
     monkeypatch.setenv("COOKIE_SECURE", "true")

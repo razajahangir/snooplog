@@ -45,6 +45,11 @@ CurrentUser = Annotated[User, Depends(current_user)]
 CurrentActor = Annotated[Actor, Depends(current_actor)]
 
 
+def google_callback_url(settings: Settings) -> str:
+    """Google returns to the web app origin, which may proxy /api to this server."""
+    return f"{settings.frontend_url}/api/auth/callback"
+
+
 def _set_session_cookie(response: Response, settings: Settings, cookie: str) -> None:
     response.set_cookie(
         COOKIE_NAME,
@@ -60,7 +65,8 @@ def _set_session_cookie(response: Response, settings: Settings, cookie: str) -> 
 @router.get("/api/auth/login")
 async def login(request: Request) -> Response:
     """Send the browser to Google."""
-    redirect_uri = str(request.url_for("auth_callback"))
+    settings: Settings = request.app.state.settings
+    redirect_uri = google_callback_url(settings)
     response: Response = await request.app.state.oauth.google.authorize_redirect(request, redirect_uri)
     return response
 

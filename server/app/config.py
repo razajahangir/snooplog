@@ -52,7 +52,7 @@ def load_settings() -> Settings:
         secret_key=secret_key,
         google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
         google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
-        frontend_url=os.environ.get("FRONTEND_URL", "http://localhost:5173"),
+        frontend_url=os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/"),
         cookie_secure=cookie_secure,
         session_days=int(os.environ.get("SESSION_DAYS", "30")),
         allowed_hosts=_allowed_hosts(cookie_secure),
