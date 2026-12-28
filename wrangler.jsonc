@@ -1,0 +1,14 @@
+{
+  // Cloudflare serves the built app. The worker forwards /api and /mcp to the live API.
+  // SPA fallback would otherwise return index.html for those paths and never run the worker.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "snooplog",
+  "compatibility_date": "2026-12-01",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/mcp", "/mcp/*"]
+  }
+}
