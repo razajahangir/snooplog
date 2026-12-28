@@ -6,7 +6,7 @@ from app.comments.errors import CommentNotFound, NotABlocker
 from app.comments.models import Comment, CommentKind
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
-from app.limits import COMMENT_BODY_MAX, require_max_chars
+from app.limits import COMMENT_BODY_MAX, COMMENT_REASON_MAX, require_max_chars
 from app.safe_input import require_safe_text
 
 
@@ -35,6 +35,7 @@ def add_comment(tx: Tx, card_id: str, actor_id: str, body: str, kind: CommentKin
     if kind != "decision":
         reason = None
     elif reason:
+        require_max_chars(reason, COMMENT_REASON_MAX, "Comment reason")
         require_safe_text(reason, "Comment reason")
     card = get_card(tx, card_id)
     assert_claim_allows_write(tx, card, actor_id)

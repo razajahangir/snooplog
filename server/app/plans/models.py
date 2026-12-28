@@ -5,17 +5,24 @@ from typing import Annotated, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.cards.models import Status
-from app.limits import PLAN_MARKDOWN_MAX
+from app.limits import (
+    PLAN_MARKDOWN_MAX,
+    RULE_HINT_MAX,
+    STACK_CATALOG_ID_MAX,
+    STACK_CATEGORY_MAX,
+    STACK_NAME_MAX,
+    STACK_WHY_MAX,
+)
 from app.safe_input import MAX_INPUT_DEPTH, check_safe_depth, check_safe_text
-from app.wire import Api, SafeText
+from app.wire import Api
 
 
 class StackItem(Api):
     position: int = 0  # the server numbers items by their order in the list
-    name: str
-    category: str
-    catalog_id: str | None = None
-    why: str | None = None
+    name: str = Field(max_length=STACK_NAME_MAX)
+    category: str = Field(max_length=STACK_CATEGORY_MAX)
+    catalog_id: str | None = Field(default=None, max_length=STACK_CATALOG_ID_MAX)
+    why: str | None = Field(default=None, max_length=STACK_WHY_MAX)
 
 
 class PlanVersion(Api):
@@ -41,7 +48,7 @@ class CatalogTech(Api):
 
 class PlanVersionCreate(Api):
     markdown: Annotated[str, Field(max_length=PLAN_MARKDOWN_MAX), AfterValidator(check_safe_text)]
-    hint: SafeText = ""
+    hint: Annotated[str, Field(default="", max_length=RULE_HINT_MAX), AfterValidator(check_safe_text)] = ""
     stack: list[StackItem] = []
 
     @model_validator(mode="after")
@@ -98,11 +105,12 @@ class PlanChanges(Api):
 class NewStackItem(BaseModel):
     """One technology in a plan's stack, as an agent sends it."""
 
-    name: Annotated[str, AfterValidator(check_safe_text)]
-    category: Annotated[str, AfterValidator(check_safe_text)]
-    catalog_id: str | None = None
+    name: Annotated[str, Field(max_length=STACK_NAME_MAX), AfterValidator(check_safe_text)]
+    category: Annotated[str, Field(max_length=STACK_CATEGORY_MAX), AfterValidator(check_safe_text)]
+    catalog_id: str | None = Field(default=None, max_length=STACK_CATALOG_ID_MAX)
     why: Annotated[
         str | None,
+        Field(default=None, max_length=STACK_WHY_MAX),
         AfterValidator(lambda value: check_safe_text(value) if value is not None else value),
     ] = None
 

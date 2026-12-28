@@ -24,6 +24,11 @@ def cards_for_board(tx: Tx, board_id: str) -> list[Row]:
     return tx.all("SELECT * FROM cards WHERE board_id = :board_id ORDER BY status, position", board_id=board_id)
 
 
+def card_count(tx: Tx, board_id: str) -> int:
+    row = tx.one("SELECT COUNT(*) AS count FROM cards WHERE board_id = :board_id", board_id=board_id)
+    return int(row["count"]) if row else 0
+
+
 def board_counter(tx: Tx, board_id: str) -> Row | None:
     return tx.one("SELECT key_prefix, next_card_number FROM boards WHERE id = :board_id", board_id=board_id)
 
@@ -155,12 +160,15 @@ def unfinished_dependencies(tx: Tx, card_id: str) -> Row | None:
     )
 
 
-def dependency_targets(tx: Tx, card_id: str) -> list[Row]:
+def dependency_targets(tx: Tx, card_id: str, all_labels: int, key_id: str) -> list[Row]:
     return tx.all(
-        """SELECT cards.id, cards.key, cards.title, cards.status FROM card_dependencies
+        f"""SELECT cards.id, cards.key, cards.title, cards.status, ({IN_KEY_SCOPE}) AS in_scope
+           FROM card_dependencies
            JOIN cards ON cards.id = card_dependencies.depends_on_card_id
            WHERE card_dependencies.card_id = :card_id ORDER BY cards.key""",
         card_id=card_id,
+        all_labels=all_labels,
+        key_id=key_id,
     )
 
 

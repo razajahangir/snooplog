@@ -38,6 +38,21 @@ class DuplicateLabel(AppError):
         super().__init__("duplicate_label", "Label names must be unique on a board.", 409)
 
 
+class TooManyBoards(AppError):
+    def __init__(self, limit: int) -> None:
+        super().__init__("limit_reached", f"You can have at most {limit} boards.", 400)
+
+
+class TooManyModules(AppError):
+    def __init__(self, limit: int) -> None:
+        super().__init__("limit_reached", f"A board can have at most {limit} modules.", 400)
+
+
+class TooManyLabels(AppError):
+    def __init__(self, limit: int) -> None:
+        super().__init__("limit_reached", f"A board can have at most {limit} labels.", 400)
+
+
 class BoardArchived(AppError):
     def __init__(self) -> None:
         super().__init__(

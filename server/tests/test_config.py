@@ -34,8 +34,24 @@ def test_frontend_url_drops_a_trailing_slash(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_allowed_hosts_accept_urls_and_production_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-production-mode!!")
     monkeypatch.setenv("COOKIE_SECURE", "true")
     monkeypatch.setenv("ALLOWED_HOSTS", "https://api.snooplog.dev, extra.example")
     settings = load_settings()
     assert settings.allowed_hosts == ("api.snooplog.dev", "extra.example", "app.snooplog.dev")
+
+
+def test_production_rejects_a_short_or_example_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        load_settings()
+    monkeypatch.setenv("SECRET_KEY", "dev-only-change-me")
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        load_settings()
+
+
+def test_local_mode_accepts_a_short_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    assert load_settings().secret_key == "test-secret"

@@ -12,12 +12,13 @@ from app.cards.errors import (
     ClaimLocked,
     InvalidCardField,
     LockedDelete,
+    TooManyCardsOnBoard,
 )
-from app.cards.models import Card, CardCreate, CardLink, CardPatch, Status
+from app.cards.models import AcceptanceItem, Card, CardCreate, CardLink, CardPatch, Status
 from app.db import Tx, new_id, now
 from app.events import record_event
 from app.git_branch import check_branch_name
-from app.limits import CARD_DESCRIPTION_MAX, require_max_chars
+from app.limits import ACCEPTANCE_TEXT_MAX, CARD_DESCRIPTION_MAX, CHECK_NOTE_MAX, MAX_CARDS_PER_BOARD, require_max_chars
 from app.safe_input import require_safe_payload, require_safe_text
 
 LANE_NAMES = {
@@ -58,6 +59,8 @@ def create_card(
     board = queries.board_counter(tx, board_id)
     if board is None:
         raise BoardMissing()
+    if queries.card_count(tx, board_id) >= MAX_CARDS_PER_BOARD:
+        raise TooManyCardsOnBoard(MAX_CARDS_PER_BOARD)
     if data.branch:
         check_branch_name(data.branch)
     _check_links(data.links)
@@ -160,6 +163,7 @@ def _validate_create(data: CardCreate) -> None:
         [item.model_dump() for item in data.acceptance] + [link.model_dump() for link in data.links],
         label="Card fields",
     )
+    _check_acceptance_lengths(data.acceptance)
 
 
 def _validate_patch(tx: Tx, card: Card, patch: CardPatch, sent: dict[str, object]) -> None:
@@ -170,6 +174,7 @@ def _validate_patch(tx: Tx, card: Card, patch: CardPatch, sent: dict[str, object
         require_safe_text(str(sent["title"]), "Card title")
     if patch.acceptance is not None:
         require_safe_payload([item.model_dump() for item in patch.acceptance], label="Acceptance")
+        _check_acceptance_lengths(patch.acceptance)
     if patch.links is not None:
         require_safe_payload([link.model_dump() for link in patch.links], label="Links")
         _check_links(patch.links)
@@ -227,6 +232,13 @@ def _assert_may_leave_blocked(tx: Tx, card: Card, actor_id: str, new_status: Sta
 def _require_deletable(card: Card) -> None:
     if card.lane_id not in DELETABLE_LANES:
         raise LockedDelete(card.key, LANE_NAMES[card.lane_id])
+
+
+def _check_acceptance_lengths(items: list[AcceptanceItem]) -> None:
+    for item in items:
+        require_max_chars(item.text, ACCEPTANCE_TEXT_MAX, "Acceptance text")
+        if item.note:
+            require_max_chars(item.note, CHECK_NOTE_MAX, "Check note")
 
 
 def _check_links(links: list[CardLink]) -> None:

@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from starlette.requests import Request
 
+from app.auth import service as auth
 from app.db import Database
 from app.stream.api import stream_board
 from tests.conftest import World
@@ -45,3 +46,34 @@ async def test_stream_opens_while_a_write_holds_the_database_lock(app: FastAPI, 
     finally:
         release.set()
         holder.join()
+
+
+async def test_stream_closes_after_logout(
+    app: FastAPI, db: Database, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """httpx's ASGI transport waits for the whole body, so this reads the stream generator directly."""
+    monkeypatch.setattr("app.stream.api.SESSION_RECHECK_SECONDS", 0)
+    monkeypatch.setattr("app.stream.api.POLL_SECONDS", 0.05)
+
+    async def receive() -> dict[str, str]:
+        await asyncio.sleep(3600)
+        return {"type": "http.disconnect"}
+
+    request = Request(
+        {
+            "type": "http", "method": "GET", "path": "/", "app": app, "query_string": b"",
+            "headers": [(b"cookie", f"sl_session={world.cookie}".encode())],
+        },
+        receive,
+    )  # fmt: skip
+    response = await stream_board(world.board_id, request)
+
+    async def consume() -> None:
+        async for _chunk in response.body_iterator:
+            pass
+
+    pending = asyncio.create_task(consume())
+    await asyncio.sleep(0.1)
+    with db.transaction() as tx:
+        auth.logout_user(tx, world.user_id)
+    await asyncio.wait_for(pending, timeout=2)

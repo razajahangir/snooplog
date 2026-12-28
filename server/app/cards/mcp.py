@@ -119,7 +119,7 @@ def update_card(
     review_url: str | None = None,
 ) -> Any:  # fmt: skip
     """Change description, branch, links, Later / Owner's task marks, or the review line.
-    A mark needs a one-line reason and releases the claim."""
+    A mark needs a one-line reason and releases the claim. Agents can set a mark, not clear it."""
     return agent_cards.update_card_for_agent(
         tx, agent, key, description, branch, links, later, owner_task, reason, review_note, review_url
     )

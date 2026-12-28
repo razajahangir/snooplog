@@ -20,6 +20,7 @@ from app.auth.api import router as auth_router
 from app.auth.service import build_oauth
 from app.boards.api import router as boards_router
 from app.cards.api import router as cards_router
+from app.client_ip import client_ip
 from app.comments.api import router as comments_router
 from app.config import Settings, load_settings
 from app.db import Database
@@ -163,7 +164,7 @@ def _rate_limit_api(app: FastAPI, request: Request) -> JSONResponse | None:
     if not request.url.path.startswith("/api/"):
         return None
     login = request.url.path.startswith("/api/auth/")
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     limit, name = (30, "login") if login else (1500, "api")
     if app.state.limiter.hit(f"{name}:{ip}", 60) > limit:
         return JSONResponse(

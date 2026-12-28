@@ -8,6 +8,7 @@ from app.cards.errors import (
     CardNotVisible,
     CheckRequired,
     ClaimLocked,
+    MarkClearForbidden,
     MarkedCard,
     MarkReasonRequired,
     ReviewRequired,
@@ -71,17 +72,19 @@ def list_cards_for_agent(
 def get_card_for_agent(tx: Tx, key: ApiKey, card_key: str) -> AgentCardDetail:
     """The brief, acceptance, links, dependencies with their status, and the last two comments."""
     card = find_card_for_agent(tx, key, card_key)
-    rows = queries.dependency_targets(tx, card.id)
+    rows = queries.dependency_targets(tx, card.id, int(key.all_labels), key.id)
+    # Blocking uses every dependency. Titles are listed only when the key may see that card.
     dependencies = [
         DependencyInfo(
             id=row["id"], key=row["key"], title=row["title"],
             status=row["status"], done=row["status"] == "done",
         )
         for row in rows
+        if row["in_scope"]
     ]
     return AgentCardDetail(
         **card.model_dump(),
-        blocked_by_dependencies=any(not item.done for item in dependencies),
+        blocked_by_dependencies=any(row["status"] != "done" for row in rows),
         dependencies=dependencies,
         recent_comments=recent_comments(tx, card.id, 2),
     )
@@ -190,6 +193,8 @@ def update_card_for_agent(
 ) -> UpdateResult:  # fmt: skip
     """Let an agent change description, branch, links, marks, or the review line."""
     card = find_card_for_agent(tx, key, card_key)
+    if later is False or owner_task is False:
+        raise MarkClearForbidden()
     if later or owner_task:
         if card.claimed_by != key.actor_id:
             raise ClaimLocked(card.key, f"Mark {card.key} only while you hold it.")

@@ -1,0 +1,26 @@
+/** Browser protections for the static app. Proxied /api and /mcp keep the API's own headers. */
+
+// sha256 of the inline theme script in index.html. Update this if that script changes.
+const THEME_SCRIPT_HASH = "'sha256-ZyfWBlTg1gIabDL3/4yJOUnaIMHSSSIh2XmwG7advC0='"
+
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' ${THEME_SCRIPT_HASH}`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: https://*.googleusercontent.com",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ')
+
+export function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers)
+  headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('X-Frame-Options', 'DENY')
+  headers.set('Referrer-Policy', 'same-origin')
+  headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY)
+  headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}

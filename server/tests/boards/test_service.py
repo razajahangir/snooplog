@@ -1,6 +1,5 @@
 """Board label updates, git remote validation, and module/label cascade."""
 
-import socket
 from collections.abc import Callable
 
 import pytest
@@ -18,12 +17,6 @@ from tests.conftest import World
 pytestmark = pytest.mark.anyio
 
 MakeKey = Callable[..., tuple[str, ApiKey]]
-
-
-def _public_addrinfo(host: str, *args: object, **kwargs: object) -> list[tuple[object, ...]]:
-    """Pretend every hostname resolves to a public address (no real DNS in tests)."""
-    del host, args, kwargs
-    return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
 
 
 def test_renaming_own_label_by_id_still_works(db: Database, world: World) -> None:
@@ -98,16 +91,8 @@ def test_foreign_label_id_does_not_overwrite_another_boards_label(db: Database, 
     ],
 )
 def test_private_loopback_and_non_https_git_remotes_are_rejected(
-    db: Database, world: World, remote: str, monkeypatch: pytest.MonkeyPatch
+    db: Database, world: World, remote: str
 ) -> None:
-    monkeypatch.setattr(socket, "getaddrinfo", _public_addrinfo)
-    # Literal IPs / localhost must still be blocked even if DNS is mocked for names.
-    if "localhost" in remote:
-        monkeypatch.setattr(
-            socket,
-            "getaddrinfo",
-            lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))],
-        )
     with pytest.raises(AppError) as error, db.transaction() as tx:
         boards.update_board(
             tx, world.board_id, world.user_id, world.actor_id, BoardPatch(git_remote=remote)
@@ -115,10 +100,7 @@ def test_private_loopback_and_non_https_git_remotes_are_rejected(
     assert error.value.code == "invalid_remote"
 
 
-def test_public_https_git_remote_is_accepted(
-    db: Database, world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(socket, "getaddrinfo", _public_addrinfo)
+def test_public_https_git_remote_is_accepted(db: Database, world: World) -> None:
     with db.transaction() as tx:
         board = boards.update_board(
             tx,

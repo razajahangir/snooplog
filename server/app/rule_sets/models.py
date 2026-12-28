@@ -1,5 +1,8 @@
 """Rule-set shapes for REST and MCP."""
 
+from pydantic import Field
+
+from app.limits import RULE_HINT_MAX, RULE_MARKDOWN_MAX
 from app.wire import Api
 
 
@@ -13,5 +16,5 @@ class BoardRuleSet(Api):
 
 
 class RuleSetWrite(Api):
-    markdown: str | None = None
-    hint: str | None = None
+    markdown: str | None = Field(default=None, max_length=RULE_MARKDOWN_MAX)
+    hint: str | None = Field(default=None, max_length=RULE_HINT_MAX)

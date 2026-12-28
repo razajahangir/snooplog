@@ -13,12 +13,26 @@ from app.boards.errors import (
     IdempotencyConflict,
     InvalidBoardField,
     ModuleNotFound,
+    TooManyBoards,
+    TooManyLabels,
+    TooManyModules,
 )
 from app.boards.models import Board, BoardPatch, Label, Module, TrailEvent
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
 from app.git_branch import validate_git_remote
 from app.keys.service import row_to_actor
+from app.limits import (
+    BOARD_BACKGROUND_MAX,
+    BOARD_NAME_MAX,
+    LABEL_NAME_MAX,
+    MAX_BOARDS_PER_USER,
+    MAX_LABELS_PER_BOARD,
+    MAX_MODULES_PER_BOARD,
+    MODULE_NAME_MAX,
+    THEME_ID_MAX,
+    require_max_chars,
+)
 from app.rule_sets.default_rule_set import DEFAULT_RULE_SET
 
 MODULE_COLORS = ("brand", "todo", "backlog", "progress", "review", "danger", "subtle")
@@ -46,6 +60,10 @@ def list_boards(tx: Tx, user_id: str) -> list[Board]:
 
 def create_board(tx: Tx, user_id: str, actor_id: str, name: str, background: str) -> Board:
     """Create a board with the default `design` and `dev` labels."""
+    require_max_chars(name, BOARD_NAME_MAX, "Board name")
+    require_max_chars(background, BOARD_BACKGROUND_MAX, "Board background")
+    if queries.board_count_for_owner(tx, user_id) >= MAX_BOARDS_PER_USER:
+        raise TooManyBoards(MAX_BOARDS_PER_USER)
     board_id = new_id()
     queries.insert_board(tx, board_id, name, _unused_prefix(tx, name), background, user_id, now(), DEFAULT_RULE_SET)
     for label_name, color in (("design", "purple"), ("dev", "blue")):
@@ -98,6 +116,12 @@ def update_board(tx: Tx, board_id: str, user_id: str, actor_id: str, patch: Boar
             raise InvalidBoardField(field)
         if field == "agent_auto_pull":
             value = int(value)
+        if field == "name" and isinstance(value, str):
+            require_max_chars(value, BOARD_NAME_MAX, "Board name")
+        if field == "background" and isinstance(value, str):
+            require_max_chars(value, BOARD_BACKGROUND_MAX, "Board background")
+        if field == "theme_id" and isinstance(value, str):
+            require_max_chars(value, THEME_ID_MAX, "Theme")
         if field == "git_remote" and value:
             value = validate_git_remote(value)
         if field == "background_image":
@@ -115,12 +139,15 @@ def list_modules(tx: Tx, board_id: str) -> list[Module]:
 
 def create_module(tx: Tx, board_id: str, actor_id: str, name: str, color: str) -> Module:
     """Add a module. Names are unique per board, ignoring case."""
+    require_max_chars(name, MODULE_NAME_MAX, "Module name")
     if color not in MODULE_COLORS:
         raise BadModuleColor(MODULE_COLORS)
     if queries.module_name_taken(tx, board_id, name):
         raise DuplicateModule(name)
     order_row = queries.module_count(tx, board_id)
     order = order_row["count"] if order_row else 0
+    if order >= MAX_MODULES_PER_BOARD:
+        raise TooManyModules(MAX_MODULES_PER_BOARD)
     module_id = new_id()
     queries.insert_module(tx, module_id, board_id, name, color, order)
     record_event(tx, board_id, actor_id, "board_updated", f"added module {name}")
@@ -190,7 +217,11 @@ def _replace_labels(tx: Tx, board_id: str, labels: list[Label]) -> None:
     Only IDs that already belong to this board are updated. Unknown or foreign IDs get a fresh
     UUID so a client cannot overwrite another board's (or tenant's) label row via ON CONFLICT.
     """
+    if len(labels) > MAX_LABELS_PER_BOARD:
+        raise TooManyLabels(MAX_LABELS_PER_BOARD)
     names = [label.name.strip().lower() for label in labels]
+    if any(not name or len(name) > LABEL_NAME_MAX for name in names):
+        raise InvalidBoardField("labels")
     if len(set(names)) != len(names):
         raise DuplicateLabel()
     existing = {row["id"] for row in queries.label_ids_for_board(tx, board_id)}
