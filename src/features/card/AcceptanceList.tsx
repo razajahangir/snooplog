@@ -90,13 +90,16 @@ export function AcceptanceList({
                 {item.done && <Check className="h-3 w-3" />}
               </span>
             </button>
-            <CriterionField
-              value={item.text}
-              done={item.done}
-              label={`Criterion ${idx + 1}`}
-              onChange={(next) => update(item.id, { text: next })}
-              onBlur={(next) => !next.trim() && onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
-            />
+            <div className="min-w-0 flex-1">
+              <CriterionField
+                value={item.text}
+                done={item.done}
+                label={`Criterion ${idx + 1}`}
+                onChange={(next) => update(item.id, { text: next })}
+                onBlur={(next) => !next.trim() && onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
+              />
+              {item.note && <p className="pb-2 text-[12px] leading-snug text-muted">{item.note}</p>}
+            </div>
             <div className="ml-auto flex shrink-0">
               <button
                 type="button"

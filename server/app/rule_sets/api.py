@@ -25,6 +25,6 @@ def put_board_rule_set(
     boards.get_board(tx, board_id, user.id)
     if body.markdown is None:
         raise EmptyRuleSet("Send the markdown for this board's rule set.")
-    result = rule_sets.set_board(tx, board_id, body.markdown)
+    result = rule_sets.set_board(tx, board_id, body.markdown, body.hint or "")
     record_event(tx, board_id, actor.id, "board_updated", "updated the board rule set")
     return result

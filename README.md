@@ -69,10 +69,10 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 
 | Tool | What the agent uses it for |
 | --- | --- |
-| `get_rule_set` | Read this board's rules and where to copy them. Re-call when a reply includes `changes.rule_set`. |
+| `get_rule_set` | Read this board's rules, `version`, `hint`, and `gitRemote`. Re-call only when the version changes. |
 | `get_plan`, `save_plan`, `get_plan_changes`, `add_stack` | Read, save and compare versions of the plan, or add one technology to its stack |
-| `create_cards`, `list_cards`, `get_card`, `get_card_events` | Add cards, list them, read one with its dependencies or its history |
-| `claim_card`, `release_card`, `set_status`, `update_card`, `tick_acceptance` | Take an In progress card, tick off its checks and send it to Review |
+| `create_cards`, `list_cards`, `get_card`, `get_card_events`, `get_updates` | Add cards, list a short board view, read one card, its history, or what changed since last time |
+| `claim_card`, `release_card`, `set_status`, `update_card`, `tick_acceptance`, `finish_card` | Start and claim in one step, tick checks by number, mark Later or Owner's task, and send the card to Review |
 | `delete_card` | Remove a Backlog or To do card |
 | `add_comment`, `get_recent_comments` | Ask questions, post decisions, read your replies |
 

@@ -4,6 +4,9 @@
 PLAN_MARKDOWN_MAX = 100_000  # 100 KB
 COMMENT_BODY_MAX = 10_000  # 10 KB
 CARD_DESCRIPTION_MAX = 5_000  # 5 KB
+REVIEW_NOTE_MAX = 200
+CHECK_NOTE_MAX = 500
+RULE_HINT_MAX = 200
 
 # Whole HTTP request body (bytes), including chunked uploads without Content-Length.
 MAX_BODY_BYTES = 6_000_000

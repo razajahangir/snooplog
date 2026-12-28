@@ -1,4 +1,4 @@
-"""SQL for cards, labels, acceptance, links, claims, and key scope."""
+"""SQL for cards, labels, links, claims, and key scope."""
 
 from app.db import Row, Tx
 
@@ -120,15 +120,19 @@ def card_by_idempotency(tx: Tx, board_id: str, idempotency_key: str) -> Row | No
 
 def cards_in_key_scope(
     tx: Tx, board_id: str, status: str | None, limit: int, all_labels: int, key_id: str,
+    include_marked: int = 1,
 ) -> list[Row]:
     return tx.all(
         f"""SELECT cards.* FROM cards WHERE cards.board_id = :board_id AND (:status IS NULL OR cards.status = :status)
-              AND {IN_KEY_SCOPE} ORDER BY cards.position, cards.created_at LIMIT :limit""",
+              AND {IN_KEY_SCOPE}
+              AND (:include_marked = 1 OR (cards.later = 0 AND cards.owner_task = 0))
+              ORDER BY cards.position, cards.created_at LIMIT :limit""",
         board_id=board_id,
         status=status,
         limit=limit,
         all_labels=all_labels,
         key_id=key_id,
+        include_marked=include_marked,
     )
 
 
@@ -158,18 +162,6 @@ def dependency_targets(tx: Tx, card_id: str) -> list[Row]:
            WHERE card_dependencies.card_id = :card_id ORDER BY cards.key""",
         card_id=card_id,
     )
-
-
-def acceptance_on_card(tx: Tx, item_id: str, card_id: str) -> Row | None:
-    return tx.one(
-        "SELECT id FROM acceptance_items WHERE id = :id AND card_id = :card_id",
-        id=item_id,
-        card_id=card_id,
-    )
-
-
-def set_acceptance_done(tx: Tx, item_id: str, done: int) -> None:
-    tx.run("UPDATE acceptance_items SET done = :done WHERE id = :id", done=done, id=item_id)
 
 
 def events_for_card(tx: Tx, card_id: str, limit: int) -> list[Row]:
@@ -227,25 +219,6 @@ def insert_card_label(tx: Tx, card_id: str, label_id: str) -> None:
     )
 
 
-def acceptance_ids(tx: Tx, card_id: str) -> list[Row]:
-    return tx.all("SELECT id FROM acceptance_items WHERE card_id = :card_id", card_id=card_id)
-
-
-def delete_acceptance(tx: Tx, card_id: str) -> None:
-    tx.run("DELETE FROM acceptance_items WHERE card_id = :card_id", card_id=card_id)
-
-
-def insert_acceptance(tx: Tx, item_id: str, card_id: str, text: str, order: int, done: int) -> None:
-    tx.run(
-        "INSERT INTO acceptance_items (id, card_id, text, ord, done) VALUES (:id, :card_id, :text, :order, :done)",
-        id=item_id,
-        card_id=card_id,
-        text=text,
-        order=order,
-        done=done,
-    )
-
-
 def link_ids(tx: Tx, card_id: str) -> list[Row]:
     return tx.all("SELECT id FROM card_links WHERE card_id = :card_id", card_id=card_id)
 
@@ -269,13 +242,6 @@ def labels_for_cards(tx: Tx, ids_json: str) -> list[Row]:
         """SELECT card_labels.card_id, labels.id, labels.name, labels.color
            FROM card_labels JOIN labels ON labels.id = card_labels.label_id
            WHERE card_labels.card_id IN (SELECT value FROM json_each(:ids)) ORDER BY labels.name""",
-        ids=ids_json,
-    )
-
-
-def acceptance_for_cards(tx: Tx, ids_json: str) -> list[Row]:
-    return tx.all(
-        "SELECT * FROM acceptance_items WHERE card_id IN (SELECT value FROM json_each(:ids)) ORDER BY ord",
         ids=ids_json,
     )
 

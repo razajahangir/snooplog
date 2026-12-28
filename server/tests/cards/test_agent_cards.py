@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 
 from app.boards.models import Label
-from app.cards import agent_cards
+from app.cards import agent_cards, agent_create
 from app.cards import service as cards
 from app.cards.models import CardCreate, CardPatch, NewAgentCard
 from app.db import Database
@@ -23,14 +23,14 @@ def test_create_cards_twice_makes_one_card(db: Database, world: World, make_key:
     _, agent = make_key()
     new = [NewAgentCard(plan_section_id=world.section_ids[0], title="Build login", description="")]
     with db.transaction() as tx:
-        first = agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))
+        first = agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids))
 
     with db.transaction() as tx:
-        second = agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))
+        second = agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids))
 
-    assert first[0].created is True
-    assert second[0].created is False
-    assert second[0].card.id == first[0].card.id
+    assert first.cards[0].created is True
+    assert second.cards[0].created is False
+    assert second.cards[0].key == first.cards[0].key
 
 
 def test_same_section_with_another_title_makes_a_second_card(db: Database, world: World, make_key: MakeKey) -> None:
@@ -42,19 +42,28 @@ def test_same_section_with_another_title_makes_a_second_card(db: Database, world
     ]
 
     with db.transaction() as tx:
-        results = agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))
+        results = agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids))
 
-    assert [result.created for result in results] == [True, True]
+    assert [result.created for result in results.cards] == [True, True]
 
 
-def test_create_cards_rejects_an_unknown_section(db: Database, world: World, make_key: MakeKey) -> None:
+def test_create_cards_warns_on_an_unknown_section_and_still_makes_the_rest(
+    db: Database, world: World, make_key: MakeKey
+) -> None:
     _, agent = make_key()
-    new = [NewAgentCard(plan_section_id="zzzz", title="Ghost", description="")]
+    new = [
+        NewAgentCard(plan_section_id="zzzz", title="Ghost", description=""),
+        NewAgentCard(plan_section_id=world.section_ids[0], title="Kept", description=""),
+    ]
 
-    with pytest.raises(AppError) as error, db.transaction() as tx:
-        agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))
+    with db.transaction() as tx:
+        result = agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids))
 
-    assert error.value.code == "unknown_section"
+    assert result.cards[0].created is False
+    assert result.cards[0].warning is not None
+    assert "Unknown plan section" in result.cards[0].warning
+    assert result.cards[1].created is True
+    assert result.warnings
 
 
 def test_create_cards_accepts_at_most_25(db: Database, world: World, make_key: MakeKey) -> None:
@@ -65,7 +74,7 @@ def test_create_cards_accepts_at_most_25(db: Database, world: World, make_key: M
     ]
 
     with pytest.raises(AppError) as error, db.transaction() as tx:
-        agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))
+        agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids))
 
     assert error.value.code == "too_many_cards"
 
@@ -77,9 +86,10 @@ def test_new_cards_get_the_keys_label_scope_when_no_labels_are_given(
     new = [NewAgentCard(plan_section_id=world.section_ids[0], title="Scoped", description="")]
 
     with db.transaction() as tx:
-        created = agent_cards.create_cards_for_agent(tx, agent, new, set(world.section_ids))[0].card
+        created = agent_create.create_cards_for_agent(tx, agent, new, set(world.section_ids)).cards[0]
+        card = agent_cards.find_card_for_agent(tx, agent, created.key)
 
-    assert [label.name for label in created.labels] == ["dev"]
+    assert [label.name for label in card.labels] == ["dev"]
 
 
 def make_backlog_card(db: Database, world: World) -> str:
@@ -95,7 +105,7 @@ def test_agent_cannot_move_backlog_to_todo_by_default(db: Database, world: World
         result = agent_cards.set_status_for_agent(tx, agent, key, "todo", "ready")
 
     assert result.moved is False
-    assert result.card.lane_id == "backlog"
+    assert result.status == "backlog"
     assert "cannot move" in result.message
     assert "To do" in result.message
 

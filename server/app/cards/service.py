@@ -25,7 +25,9 @@ LANE_NAMES = {
     "blocked": "Blocked", "review": "Review", "done": "Done",
 }  # fmt: skip
 DELETABLE_LANES = ("backlog", "todo")
-_CARD_PATCH_COLUMNS = frozenset({"title", "description", "module_id", "branch"})
+_CARD_PATCH_COLUMNS = frozenset({
+    "title", "description", "module_id", "branch", "later", "owner_task", "review_note", "review_url",
+})
 
 
 def get_card(tx: Tx, card_id: str) -> Card:
@@ -107,7 +109,12 @@ def update_card(tx: Tx, card_id: str, actor_id: str, patch: CardPatch) -> Card:
         check_branch_name(sent["branch"])
     _write_scalar_fields(tx, card_id, sent)
     _record_update_event(tx, card, actor_id, sent)
-    return get_card(tx, card_id)
+    updated = get_card(tx, card_id)
+    if (updated.later or updated.owner_task) and updated.claimed_by:
+        queries.clear_claim(tx, card_id)
+        record_event(tx, card.board_id, actor_id, "unclaimed", f"released {card.key}", card_id=card_id)
+        return get_card(tx, card_id)
+    return updated
 
 
 def move_card(
@@ -170,6 +177,11 @@ def _validate_patch(tx: Tx, card: Card, patch: CardPatch, sent: dict[str, object
         _check_module(tx, card.board_id, patch.module_id)
     if patch.labels is not None:
         _check_labels(tx, card.board_id, patch.labels)
+    if "review_note" in sent and sent["review_note"]:
+        require_max_chars(str(sent["review_note"]), 200, "Review note")
+        require_safe_text(str(sent["review_note"]), "Review note")
+    if "review_url" in sent and sent["review_url"]:
+        _check_review_url(str(sent["review_url"]))
 
 
 def _apply_child_replacements(tx: Tx, card_id: str, patch: CardPatch) -> None:
@@ -182,11 +194,14 @@ def _apply_child_replacements(tx: Tx, card_id: str, patch: CardPatch) -> None:
 
 
 def _write_scalar_fields(tx: Tx, card_id: str, sent: dict[str, object]) -> None:
-    for field in ("title", "description", "module_id", "branch"):
+    for field in ("title", "description", "module_id", "branch", "review_note", "review_url"):
         if field in sent:
             if field not in _CARD_PATCH_COLUMNS:
                 raise InvalidCardField(field)
             queries.update_card_column(tx, card_id, field, sent[field])
+    for field in ("later", "owner_task"):
+        if field in sent:
+            queries.update_card_column(tx, card_id, field, int(bool(sent[field])))
 
 
 def _record_update_event(tx: Tx, card: Card, actor_id: str, sent: dict[str, object]) -> None:
@@ -218,6 +233,11 @@ def _check_links(links: list[CardLink]) -> None:
     for link in links:
         if not link.url.startswith(("http://", "https://")):
             raise BadLink(link.url)
+
+
+def _check_review_url(url: str) -> None:
+    if not url.startswith(("http://", "https://")):
+        raise BadLink(url)
 
 
 def _check_module(tx: Tx, board_id: str, module_id: str | None) -> None:

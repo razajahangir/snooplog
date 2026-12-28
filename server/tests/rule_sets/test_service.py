@@ -5,8 +5,14 @@ import pytest
 from app.boards import service as boards
 from app.db import Database
 from app.rule_sets import service as rule_sets
+from app.rule_sets.compact_rule_set import COMPACT_AGENT_RULE_SET
 from app.rule_sets.default_rule_set import DEFAULT_RULE_SET, RULE_MARKER
-from app.rule_sets.previous_rule_sets import PRE_MARKER_RULE_SET, PREVIOUS_DEFAULT_RULE_SET, STREAMLINED_RULE_SET
+from app.rule_sets.previous_rule_sets import (
+    GITHUB_ASK_RULE_SET,
+    PRE_MARKER_RULE_SET,
+    PREVIOUS_DEFAULT_RULE_SET,
+    STREAMLINED_RULE_SET,
+)
 from app.rule_sets.upgrade import upgraded_markdown
 from tests.conftest import World
 
@@ -15,7 +21,7 @@ pytestmark = pytest.mark.anyio
 MCP_TOOLS = [
     "get_rule_set", "get_plan", "save_plan", "add_stack", "get_plan_changes", "create_cards", "list_cards",
     "get_card", "claim_card", "release_card", "tick_acceptance", "get_card_events", "set_status", "update_card",
-    "delete_card", "add_comment", "get_recent_comments",
+    "finish_card", "get_updates", "delete_card", "add_comment", "get_recent_comments",
 ]
 
 
@@ -33,8 +39,10 @@ def test_default_rule_set_names_every_mcp_tool_and_stays_short() -> None:
     assert missing == []
     assert RULE_MARKER in DEFAULT_RULE_SET
     assert "Write for a human" in DEFAULT_RULE_SET
-    assert "Ask the user for the GitHub repo URL" in DEFAULT_RULE_SET
-    assert len(DEFAULT_RULE_SET) < 3700
+    assert "gitRemote" in DEFAULT_RULE_SET
+    assert "finish_card" in DEFAULT_RULE_SET
+    assert "get_updates" in DEFAULT_RULE_SET
+    assert len(DEFAULT_RULE_SET) < 4600
     assert len(DEFAULT_RULE_SET) < len(PREVIOUS_DEFAULT_RULE_SET)
 
 
@@ -60,6 +68,31 @@ def test_previous_canned_rule_set_is_replaced(db: Database, world: World) -> Non
     assert text == DEFAULT_RULE_SET
 
 
+def test_compact_canned_rule_set_is_replaced(db: Database, world: World) -> None:
+    with db.transaction() as tx:
+        tx.run(
+            "UPDATE boards SET rule_set = :markdown WHERE id = :board_id",
+            markdown=COMPACT_AGENT_RULE_SET, board_id=world.board_id,
+        )
+    db._seed_board_rules()
+    with db.transaction() as tx:
+        text = rule_sets.for_board(tx, world.board_id).markdown
+    assert text == DEFAULT_RULE_SET
+    assert "claim_card" in text
+
+
+def test_github_ask_canned_rule_set_is_replaced(db: Database, world: World) -> None:
+    with db.transaction() as tx:
+        tx.run(
+            "UPDATE boards SET rule_set = :markdown WHERE id = :board_id",
+            markdown=GITHUB_ASK_RULE_SET, board_id=world.board_id,
+        )
+    db._seed_board_rules()
+    with db.transaction() as tx:
+        text = rule_sets.for_board(tx, world.board_id).markdown
+    assert text == DEFAULT_RULE_SET
+
+
 def test_streamlined_canned_rule_set_is_replaced(db: Database, world: World) -> None:
     with db.transaction() as tx:
         tx.run(
@@ -70,7 +103,7 @@ def test_streamlined_canned_rule_set_is_replaced(db: Database, world: World) -> 
     with db.transaction() as tx:
         text = rule_sets.for_board(tx, world.board_id).markdown
     assert text == DEFAULT_RULE_SET
-    assert "Ask the user for the GitHub repo URL" in text
+    assert "gitRemote" in text
 
 
 def test_stacked_canned_rule_sets_are_replaced(db: Database, world: World) -> None:

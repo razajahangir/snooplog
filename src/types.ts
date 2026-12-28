@@ -95,6 +95,10 @@ export type AcceptanceItem = {
   text: string
   order: number
   done: boolean
+  /** Optional note left when the check was ticked, e.g. a partial verification. */
+  note?: string | null
+  /** 1-based check number. */
+  n?: number
 }
 
 export type Card = {
@@ -118,6 +122,10 @@ export type Card = {
   /** Fractional, so a card dropped between two others takes the midpoint and nothing is renumbered. */
   position: number
   createdAt: string
+  later: boolean
+  ownerTask: boolean
+  reviewNote: string | null
+  reviewUrl: string | null
 }
 
 export type Comment = {
@@ -234,12 +242,15 @@ export type AgentNotifications = {
   comments: Comment[]
   /** A newer plan version exists than the one this key last saw. */
   plan_updated: boolean
+  updates?: boolean
 }
 
 export type AgentChanges = {
   rule_set?: 'updated'
   plan?: 'updated'
   since_version: number
+  rule_set_version?: number
+  rule_set_hint?: string
 }
 
 /** Every agent-facing service function returns this. `notifications` is left out when there is nothing to say. */

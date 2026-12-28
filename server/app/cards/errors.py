@@ -66,6 +66,30 @@ class AcceptanceNotFound(AppError):
         super().__init__("not_found", "Acceptance item not found on this card.", 404)
 
 
+class CheckRequired(AppError):
+    def __init__(self) -> None:
+        super().__init__("invalid_field", "Send item_id or check (1, 2, 3…).", 400)
+
+
+class ReviewRequired(AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            "review_required",
+            "Send a one-line review_note and a review_url (http or https) before Review.",
+            400,
+        )
+
+
+class MarkedCard(AppError):
+    def __init__(self, card_key: str, mark: str) -> None:
+        super().__init__("marked_card", f"{card_key} is marked {mark}. Agents skip it.", 403)
+
+
+class MarkReasonRequired(AppError):
+    def __init__(self) -> None:
+        super().__init__("invalid_field", "Say why this card is Later or an Owner's task.", 400)
+
+
 class LockedDelete(AppError):
     def __init__(self, card_key: str, lane_name: str) -> None:
         super().__init__(

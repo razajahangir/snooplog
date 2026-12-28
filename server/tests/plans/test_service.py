@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from app.cards import agent_cards
+from app.cards import agent_create
 from app.cards import service as cards
 from app.cards.models import CardCreate, NewAgentCard
 from app.db import Database
@@ -107,7 +107,7 @@ def test_removed_sections_list_the_cards_that_point_at_them(db: Database, world:
     version_1 = save(db, world, PLAN_V1)
     keys_id = sections_of(db, world, version_1)["Keys"]
     with db.transaction() as tx:
-        agent_cards.create_cards_for_agent(
+        agent_create.create_cards_for_agent(
             tx, agent, [NewAgentCard(plan_section_id=keys_id, title="Scoped keys", description="")], {keys_id}
         )
     version_2 = save(db, world, "# Plan\n\n## Goals\nShip it.\n")

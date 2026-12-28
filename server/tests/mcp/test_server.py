@@ -27,7 +27,7 @@ async def test_server_offers_the_agent_tools(running_app: FastAPI, world: World,
 
     expected = """get_rule_set get_plan save_plan add_stack get_plan_changes create_cards list_cards get_card
                   claim_card release_card tick_acceptance get_card_events set_status update_card
-                  delete_card add_comment get_recent_comments"""
+                  finish_card get_updates delete_card add_comment get_recent_comments"""
     assert sorted(tool.name for tool in tools.tools) == sorted(expected.split())
 
 
@@ -143,7 +143,10 @@ async def test_rule_set_edit_pings_once_on_the_next_mcp_call(
             rule_sets.set_board(tx, world.board_id, "# Rules v2\n- Be kind.\n")
         first = await call(session, "list_cards")
         second = await call(session, "list_cards")
-    assert first["changes"] == {"rule_set": "updated", "since_version": 2}
+    assert first["changes"]["rule_set"] == "updated"
+    assert first["changes"]["since_version"] == 2
+    assert first["changes"]["rule_set_version"] == 2
+    assert first["changes"]["rule_set_hint"]
     assert "changes" not in second
     assert "notifications" not in first
 

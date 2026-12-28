@@ -1,6 +1,7 @@
 """The one rule set on a board. Agents read it with `get_rule_set`."""
 
 from app.db import Tx
+from app.limits import RULE_HINT_MAX, require_max_chars
 from app.rule_sets import queries
 from app.rule_sets.default_rule_set import DEFAULT_RULE_SET, INSTALL_HINT
 from app.rule_sets.errors import EmptyRuleSet, RuleSetBoardNotFound, RuleSetTooLong
@@ -19,13 +20,18 @@ def for_board(tx: Tx, board_id: str) -> BoardRuleSet:
         markdown=markdown,
         install=INSTALL_HINT,
         agent_auto_pull=bool(board["agent_auto_pull"]),
+        version=int(board["rule_set_version"] or 1),
+        hint=board["rule_set_hint"] or "",
+        git_remote=board["git_remote"],
     )
 
 
-def set_board(tx: Tx, board_id: str, markdown: str) -> BoardRuleSet:
+def set_board(tx: Tx, board_id: str, markdown: str, hint: str = "") -> BoardRuleSet:
     """Replace this board's rule set. Empty text is refused."""
     text = _clean(markdown)
-    changed = queries.update_rule_set(tx, board_id, text)
+    clean_hint = hint.strip()
+    require_max_chars(clean_hint, RULE_HINT_MAX, "Rule hint")
+    changed = queries.update_rule_set(tx, board_id, text, clean_hint)
     if changed == 0:
         raise RuleSetBoardNotFound()
     return for_board(tx, board_id)

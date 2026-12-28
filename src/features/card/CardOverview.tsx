@@ -1,4 +1,5 @@
 import { Check, Copy, GitBranch, Lock } from 'lucide-react'
+import { useState } from 'react'
 import { prettyKey } from '../../lib/format'
 import { LABEL_COLORS, LANES, type Actor, type Card, type Label, type LaneId } from '../../types'
 
@@ -17,6 +18,7 @@ export function CardOverview({
   onClaim,
   onToggleLabel,
   onCopyBranch,
+  onPatch,
 }: {
   card: Card
   agents: Actor[]
@@ -28,6 +30,7 @@ export function CardOverview({
   onClaim: (id: string | null) => void
   onToggleLabel: (lb: Label) => void
   onCopyBranch: () => void
+  onPatch: (patch: Partial<Card>) => void
 }) {
   return (
     <div className="space-y-4">
@@ -51,6 +54,7 @@ export function CardOverview({
         onClaim={onClaim}
         onToggleLabel={onToggleLabel}
         onCopyBranch={onCopyBranch}
+        onPatch={onPatch}
       />
     </div>
   )
@@ -66,6 +70,7 @@ function OverviewFields({
   onClaim,
   onToggleLabel,
   onCopyBranch,
+  onPatch,
 }: {
   card: Card
   agents: Actor[]
@@ -76,6 +81,7 @@ function OverviewFields({
   onClaim: (id: string | null) => void
   onToggleLabel: (lb: Label) => void
   onCopyBranch: () => void
+  onPatch: (patch: Partial<Card>) => void
 }) {
   return (
     <div className="space-y-4">
@@ -148,7 +154,34 @@ function OverviewFields({
             </div>
           )}
         </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={card.later}
+            onClick={() => onPatch({ later: !card.later })}
+            className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] md:min-h-0 md:py-1.5 md:text-[12px] ${
+              card.later ? 'border-brand bg-brand/10 font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'
+            }`}
+          >
+            Later
+          </button>
+          <button
+            type="button"
+            aria-pressed={card.ownerTask}
+            onClick={() => onPatch({ ownerTask: !card.ownerTask })}
+            className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] md:min-h-0 md:py-1.5 md:text-[12px] ${
+              card.ownerTask ? 'border-brand bg-brand/10 font-medium text-foreground' : 'border-line bg-surface text-subtle hover:bg-hover'
+            }`}
+          >
+            Owner's task
+          </button>
+        </div>
       </div>
+
+      {(card.laneId === 'review' || card.reviewNote || card.reviewUrl) && (
+        <ReviewFields key={card.id} card={card} onPatch={onPatch} />
+      )}
 
       {waitingOn.length > 0 && (
         <div>
@@ -189,6 +222,40 @@ function OverviewFields({
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function ReviewFields({ card, onPatch }: { card: Card; onPatch: (patch: Partial<Card>) => void }) {
+  const [note, setNote] = useState(card.reviewNote ?? '')
+  const [url, setUrl] = useState(card.reviewUrl ?? '')
+  return (
+    <div className="space-y-3">
+      <label className="block">
+        <MetaLabel>What to check</MetaLabel>
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => onPatch({ reviewNote: note.trim() || null })}
+          placeholder="One line for the human reviewer"
+          className="field"
+        />
+      </label>
+      <label className="block">
+        <MetaLabel>Review link</MetaLabel>
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          onBlur={() => {
+            const clean = url.trim()
+            if (!clean || clean.startsWith('http://') || clean.startsWith('https://')) {
+              onPatch({ reviewUrl: clean || null })
+            }
+          }}
+          placeholder="https://"
+          className="field"
+        />
+      </label>
     </div>
   )
 }

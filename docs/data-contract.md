@@ -9,12 +9,12 @@ The UI talks to the server through `src/services/*`.
 | ----------------- | ------------------------------------------------------------------------------------------------------- | ----- |
 | **users**         | id, email, name, avatar_url (nullable)                                                                   | People who sign in (Google). **Single user per board in v1**: no members, invites or roles. |
 | **actors**        | id, name, kind (`human`\|`agent`), initials, user_id → users (nullable)                                  | Humans and agents share one table so comments, claims and events point at one thing. `user_id` is set for humans only. Every API key creates its own agent actor. |
-| **boards**        | id, name, key_prefix, background, owner_id → users, next_card_number, created_at   | `key_prefix` (SL) is unique; card keys are `prefix-n` using `next_card_number`, which only goes up. One owner per board. |
+| **boards**        | id, name, key_prefix, background, owner_id → users, next_card_number, created_at, git_remote, rule_set, rule_set_version, rule_set_hint   | `key_prefix` (SL) is unique; card keys are `prefix-n` using `next_card_number`, which only goes up. One owner per board. Agents read `gitRemote`, rule `version`, and `hint` from `get_rule_set`. |
 | **labels**        | id, board_id, name, color                                                                                | Today stored as an array on the board; make it a table. Names are lowercase, unique per board. Color is a fixed set of 7. |
 | **card_labels**   | card_id, label_id                                                                                        | Many-to-many. |
 | **modules**       | id, board_id, name, color, order                                                                         | Color is a theme token name, not a hex. Unique name per board (case-insensitive). |
-| **cards**         | id, board_id, key, lane (status), title, description, module_id → modules (nullable), claimed_by → actors (nullable), claimed_at (nullable), branch (nullable), plan_section_id (nullable, a section id from the plan), idempotency_key (nullable, unique), position (real), created_at | `key` unique per board. `position` is fractional: a dropped card takes the midpoint of its neighbours, no renumbering. `idempotency_key` = `board_id:plan_section_id`, set by agent card creation. |
-| **acceptance**    | id, card_id, text, order, done                                                                           | A checklist: tick, edit, reorder. |
+| **cards**         | id, board_id, key, lane (status), title, description, module_id → modules (nullable), claimed_by → actors (nullable), claimed_at (nullable), branch (nullable), plan_section_id (nullable, a section id from the plan), idempotency_key (nullable, unique), position (real), created_at, later, owner_task, review_note, review_url | `key` unique per board. `position` is fractional: a dropped card takes the midpoint of its neighbours, no renumbering. `idempotency_key` = `board_id:plan_section_id:title`, set by agent card creation. `later` and `owner_task` are marks, not lanes. Agents skip marked cards unless they ask. Setting a mark releases the claim. An agent move to Review needs `review_note` and `review_url`. |
+| **acceptance**    | id, card_id, text, order, done, note                                                                     | A checklist: tick, edit, reorder. Agents may tick by 1-based `check` number. `note` is optional text stored on the check. |
 | **card_dependencies** | card_id, depends_on_card_id                                                                          | PK on both. No self-reference. **No cycles** (enforce in the write path; see `src/lib/deps.ts`). Both cards on the same board. |
 | **card_links**    | id, card_id, label, url                                                                                  | `http(s)` only. The agent's branch is `cards.branch`, shown as a derived "branch" row. |
 | **comments**      | id, card_id, actor_id, body, kind (`message`\|`blocker`\|`decision`), reason (nullable, decisions), resolved_at / resolved_by (nullable, blockers), created_at | `pinned` is just "kind = decision"; do not store it. |
@@ -23,7 +23,7 @@ The UI talks to the server through `src/services/*`.
 | **plan_version_technologies** | board_id, version, position, name, category, catalog_id (nullable), why (nullable)          | The stack of each plan version, stored on the version. `catalog_id` is set when the item came from `src/data/technologies.json` and is null for a custom entry. There is **no technologies table**: the catalog is a file. A stack-only change is a new version. |
 | **api_keys**      | id, board_id, actor_id → actors, name, key_hash, last4, all_labels, last_used_at, revoked_at, created_at  | Several per board, one agent each. Store a hash; the raw key is shown once. "Connected" = any non-revoked key used in the last 5 minutes. |
 | **api_key_labels** | api_key_id, label_id                                                                                    | Which labels a key may see (ignored when `all_labels`). |
-| **read_cursors**  | api_key_id, card_id (nullable), last_comment_id (nullable), last_plan_version                            | What each key has already read, for notifications. |
+| **read_cursors**  | api_key_id, card_id (nullable), last_comment_id (nullable), last_plan_version, last_rule_set_version, last_event_at, last_event_id | What each key has already read, for notifications. The key-level row (`card_id` null) also stores the `get_updates` cursor. |
 
 Statuses (`lane`): `backlog`, `todo`, `in_progress`, `blocked`, `review`, `done`.
 Event types: `plan_version`, `card_created`, `card_moved`, `claimed`, `unclaimed`, `blocker`, `decision`,
@@ -50,7 +50,7 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 - **Stable:** renaming a heading keeps its id (the comment is on its line), and so does moving it. A heading retyped from scratch reuses the id of a heading with the same title in the previous version. If an id appears twice (copy-paste), the first heading keeps it and the second gets a new one. Headings inside fenced code are ignored.
 - **Ids are never recycled:** a new id is checked against every id that has ever appeared in any version of the board's plan (all heading levels, `allSectionIds`), not just the latest. A section deleted in v4 can never have its id given to a different section in v5, so an old `plan_section_id` on a card can never point at the wrong section. (The only deliberate reuse is a heading retyped with the same title as one in the previous version.)
 - **Hidden:** the editor never shows the comment and the cursor skips it. Plan highlighting, the viewer and the diff all see the plan with the comments stripped (`stripSectionIds`), so adding ids is never a "change".
-- **Agents:** `get_plan` returns `sections: [{ id, title, markdown }]` (one per `#`/`##` heading, text up to the next one, comments removed). That `id` is the `planSectionId` for `create_cards`, `cards.plan_section_id` and the idempotency key `board_id:plan_section_id`. `create_cards` rejects an id that is not in the latest plan.
+- **Agents:** `get_plan` returns `sections: [{ id, title, markdown }]` (one per `#`/`##` heading, text up to the next one, comments removed). That `id` is the `planSectionId` for `create_cards`, `cards.plan_section_id` and the idempotency key `board_id:plan_section_id:title`. A card whose section id is not in the latest plan is skipped with a warning.
 - Code: `src/lib/planSections.ts`, `src/features/plan/liveMarkdown.ts` (`hideSectionIds`), `src/services/plans.ts`, `server/app/plans/`. The seed plans carry ids too (deterministic, same title keeps the same id across versions).
 - **Removed sections:** if a section is deleted, cards made from it keep their `plan_section_id`; the id just no longer resolves.
   - The Plan page shows a warning, "N cards point at a plan section that is gone", listing each card with a link that opens it (`orphanedCards` in `src/lib/planSections.ts`). It is computed from the latest plan and the cards; nothing is stored.
@@ -61,9 +61,10 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 
 - **Blocker state on a card**: the latest `blocker` comment that is not resolved (`cardInfo.ts`).
 - **Connected agents**: non-revoked keys with `last_used_at` in the last 5 minutes (`src/lib/connection.ts`).
-- **Notifications for a key**: unread comments on the card it has claimed (after its read cursor) and `plan_updated` when a newer plan version exists (`notificationsFor`).
+- **Notifications for a key**: unread comments on the card it has claimed (after its read cursor), `plan_updated` when a newer plan version exists, and `updates` when someone else changed the board since `get_updates` (`notificationsFor`).
 - **"Waiting on SL-xx"**: dependencies whose card is not Done.
 - **`blocked_by_dependencies`** (MCP `list_cards` / `get_card`): any dependency not Done.
+- **MCP `list_cards`**: short rows (`key`, `title`, `status`, `checks`, marks). Full detail stays on `get_card`.
 - **Which version added a technology**: first version of its current unbroken run in `plan_version_technologies`, items compared by `catalog_id` when set, otherwise by lowercase name (`stackOrigins` in `src/lib/versions.ts`).
 - **Plan highlighting** (which version each line came from): line diff across `plan_versions` (`src/lib/versions.ts`). Not stored; recompute.
 - **Progress by module**, tab counts, report totals: aggregates over cards.
@@ -77,8 +78,10 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 4. Removing a label removes it from cards and from key scopes. Deleting a module (not in the UI yet) sets `cards.module_id` to null.
 5. `claim_card` is atomic (one `UPDATE … WHERE claimed_by IS NULL`). A claim stops other agents from editing the card. Humans may still edit, comment, move, and unblock a claimed card.
 6. Every write (UI or MCP) appends an `events` row.
-7. Agent card creation is idempotent per `board_id + plan_section_id`: a repeat returns the existing card.
+7. Agent card creation is idempotent per `board_id + plan_section_id + title`: a repeat returns the existing card. A bad card in the batch is skipped with a warning; the rest are still made.
 8. Revoked keys are rejected. Every agent response is `{ data, notifications? }`; `notifications` is left out when empty.
+9. `set_status` to `in_progress` also claims the card for that key. Moving to Review still drops the claim. Only a human can mark Done.
+10. Later and Owner's task are marks. Agents skip those cards in `list_cards` unless `include_marked` is true.
 
 ## Decided
 

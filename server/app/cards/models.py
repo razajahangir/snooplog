@@ -18,6 +18,8 @@ class AcceptanceItem(Api):
     text: str
     order: int = 0
     done: bool = False
+    note: str | None = None
+    n: int = 0  # 1-based check number for agents; 0 means "fill from order"
 
 
 class CardLink(Api):
@@ -52,6 +54,10 @@ class Card(Api):
     idempotency_key: str | None
     position: float
     created_at: str
+    later: bool = False
+    owner_task: bool = False
+    review_note: str | None = None
+    review_url: str | None = None
 
 
 class Dependency(Api):
@@ -92,6 +98,14 @@ class CardPatch(Api):
     links: list[CardLink] | None = None
     labels: list[Label] | None = None
     branch: str | None = None
+    later: bool | None = None
+    owner_task: bool | None = None
+    review_note: Annotated[
+        str | None,
+        Field(default=None, max_length=200),
+        AfterValidator(lambda value: check_safe_text(value) if value is not None else value),
+    ] = None
+    review_url: str | None = None
 
     @model_validator(mode="after")
     def _reject_extreme_nesting(self) -> Self:
@@ -132,14 +146,35 @@ class NewAgentCard(BaseModel):
 
 
 class CreatedCard(Api):
-    card: Card
+    key: str
+    title: str
     created: bool  # false when the same section + title already had a card
+    warning: str | None = None
+
+
+class CreateCardsResult(Api):
+    cards: list[CreatedCard]
+    warnings: list[str]
 
 
 class StatusResult(Api):
     moved: bool
     message: str
-    card: Card
+    key: str
+    status: Status
+    claimed: bool
+
+
+class AgentCardListItem(Api):
+    """Short row for `list_cards`. Full detail stays on `get_card`."""
+
+    key: str
+    title: str
+    status: Status
+    checks: str
+    blocked_by_dependencies: bool = Field(alias="blocked_by_dependencies")
+    later: bool = False
+    owner_task: bool = False
 
 
 class AgentCard(Card):
@@ -164,13 +199,45 @@ class AgentCardDetail(AgentCard):
 class ClaimResult(Api):
     claimed: bool
     message: str
-    card: Card | None
+    key: str
+    status: Status
 
 
 class ReleaseResult(Api):
     released: bool
     message: str
-    card: Card | None
+    key: str
+
+
+class TickResult(Api):
+    key: str
+    check: int
+    done: bool
+    checks: str
+    note: str | None = None
+
+
+class CommentResult(Api):
+    key: str
+    kind: str
+    status: Status
+
+
+class UpdateResult(Api):
+    key: str
+    changed: list[str]
+
+
+class FinishTick(Api):
+    check: int
+    note: str | None = None
+
+
+class FinishResult(Api):
+    key: str
+    status: Status
+    checks: str
+    message: str
 
 
 class CardEventRow(Api):
@@ -186,10 +253,19 @@ class CardEventRow(Api):
 
 
 class CardEvents(Api):
-    """Trail rows plus the full card, so a pull is not a preview."""
+    """Trail rows for one card. Full card detail stays on `get_card`."""
 
-    card: Card
+    key: str
     events: list[CardEventRow]
+
+
+class BoardUpdate(Api):
+    """One board change an agent has not read yet."""
+
+    at: str
+    type: str
+    key: str | None
+    heading: str
 
 
 class DeleteResult(Api):

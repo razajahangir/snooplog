@@ -25,6 +25,16 @@ export function CardHeader({
     <header className="flex items-start gap-3 border-b border-line px-4 py-3 md:px-6 md:py-4">
       <div className="min-w-0 flex-1">
         <span className="font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
+        {(card.later || card.ownerTask) && (
+          <p className="mt-1 flex flex-wrap gap-1">
+            {card.later && (
+              <span className="rounded-full bg-bubble px-2 py-[1px] text-[11px] font-medium text-muted">Later</span>
+            )}
+            {card.ownerTask && (
+              <span className="rounded-full bg-bubble px-2 py-[1px] text-[11px] font-medium text-muted">Owner's task</span>
+            )}
+          </p>
+        )}
         <textarea
           ref={titleRef}
           value={card.title}

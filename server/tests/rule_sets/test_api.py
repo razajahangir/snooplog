@@ -17,6 +17,8 @@ async def test_rest_rule_set_is_board_only(client: httpx.AsyncClient, world: Wor
     assert board.status_code == 200
     assert board.json()["markdown"] == DEFAULT_RULE_SET
     assert board.json()["agentAutoPull"] is True
+    assert board.json()["version"] >= 1
+    assert "gitRemote" in board.json()
     assert "usesDefault" not in board.json()
 
     saved = await client.put(f"/api/boards/{world.board_id}/rule-set", json={"markdown": "# Board only\n"})

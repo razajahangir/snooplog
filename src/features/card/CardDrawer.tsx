@@ -142,6 +142,7 @@ export function CardDrawer({
                       toast('Branch copied')
                       window.setTimeout(() => setCopied(false), 1800)
                     }}
+                    onPatch={(next) => void patch(card.id, next)}
                   />
                 )}
                 {tab === 'brief' && (

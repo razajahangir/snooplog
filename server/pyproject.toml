@@ -35,6 +35,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 "seed_data.py" = ["E501"]
 "app/rule_sets/default_rule_set.py" = ["E501"]  # canned markdown; wrapping would change the stored text
 "app/rule_sets/previous_rule_sets.py" = ["E501"]  # earlier canned markdown, kept for exact replacement
+"app/rule_sets/compact_rule_set.py" = ["E501"]  # earlier canned markdown, kept for exact replacement
 
 [tool.mypy]
 strict = true

@@ -46,6 +46,7 @@ class AgentNotifications(BaseModel):
 
     comments: list[Comment]
     plan_updated: bool
+    updates: bool = False
 
 
 class AgentChanges(BaseModel):
@@ -54,3 +55,5 @@ class AgentChanges(BaseModel):
     rule_set: Literal["updated"] | None = None
     plan: Literal["updated"] | None = None
     since_version: int
+    rule_set_version: int | None = None
+    rule_set_hint: str | None = None

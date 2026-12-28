@@ -81,7 +81,7 @@ def test_claiming_agent_can_unblock_via_set_status(db: Database, world: World, m
     with db.transaction() as tx:
         result = agent_cards.set_status_for_agent(tx, agent, "SM-1", "in_progress", "Unblocking")
     assert result.moved is True
-    assert result.card.lane_id == "in_progress"
+    assert result.status == "in_progress"
 
 
 def test_other_agent_cannot_unblock_a_claimed_card(db: Database, world: World, make_key: MakeKey) -> None:

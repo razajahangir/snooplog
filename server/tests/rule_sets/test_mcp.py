@@ -20,6 +20,9 @@ async def test_mcp_get_rule_set_is_the_board(
         first = (await call(session, "get_rule_set"))["data"]
     assert first["markdown"] == DEFAULT_RULE_SET
     assert first["agentAutoPull"] is True
+    assert first["version"] >= 1
+    assert "hint" in first
+    assert "gitRemote" in first
     assert "source" not in first
 
     with db.transaction() as tx:

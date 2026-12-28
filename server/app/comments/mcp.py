@@ -5,6 +5,8 @@ from typing import Annotated, Any
 from pydantic import AfterValidator, Field
 
 from app.cards.agent_cards import find_card_for_agent
+from app.cards.models import CommentResult
+from app.cards.service import get_card
 from app.comments.models import CommentKind
 from app.comments.service import add_comment as store_comment
 from app.comments.service import recent_comments
@@ -34,7 +36,9 @@ def add_comment(
     """Comment on a card. Use kind 'blocker' for a question (it moves an In progress card to Blocked) or
     'decision' with a one-line `reason`."""
     card = find_card_for_agent(tx, agent, key)
-    return store_comment(tx, card.id, agent.actor_id, body, kind, reason)
+    store_comment(tx, card.id, agent.actor_id, body, kind, reason)
+    updated = get_card(tx, card.id)
+    return CommentResult(key=updated.key, kind=kind, status=updated.lane_id)
 
 
 @tool

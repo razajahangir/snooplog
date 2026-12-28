@@ -1,4 +1,4 @@
-import { GitBranch, Lock } from 'lucide-react'
+import { ExternalLink, GitBranch, Lock } from 'lucide-react'
 import { LabelChip } from '../../components/LabelChip'
 import { ModuleDot } from '../../components/ModuleChip'
 import { prettyKey } from '../../lib/format'
@@ -52,6 +52,33 @@ export function CardRow({
         <span className="pt-0.5 font-mono text-[11px] text-subtle">{prettyKey(card.key)}</span>
         <div className="min-w-0">
           <p className={`text-[14px] leading-snug break-words ${done ? 'text-muted' : 'text-foreground'}`}>{card.title}</p>
+          {(card.later || card.ownerTask) && (
+            <p className="mt-1 flex flex-wrap gap-1">
+              {card.later && (
+                <span className="rounded-full bg-bubble px-2 py-[1px] text-[11px] font-medium text-muted">Later</span>
+              )}
+              {card.ownerTask && (
+                <span className="rounded-full bg-bubble px-2 py-[1px] text-[11px] font-medium text-muted">Owner's task</span>
+              )}
+            </p>
+          )}
+          {card.laneId === 'review' && (card.reviewNote || card.reviewUrl) && (
+            <p className="mt-1.5 flex min-w-0 flex-col gap-0.5 text-[12px] text-subtle">
+              {card.reviewNote && <span className="truncate text-foreground">{card.reviewNote}</span>}
+              {card.reviewUrl && (
+                <a
+                  href={card.reviewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex min-w-0 items-center gap-1 truncate text-brand hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{card.reviewUrl}</span>
+                </a>
+              )}
+            </p>
+          )}
           {mod && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-subtle" title={`Module: ${mod.name}`}>
               <ModuleDot module={mod} />

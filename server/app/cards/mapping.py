@@ -3,7 +3,7 @@
 import json
 
 from app.boards.models import Label
-from app.cards import queries
+from app.cards import acceptance_queries, queries
 from app.cards.models import AcceptanceItem, Card, CardLink
 from app.db import Row, Tx
 
@@ -17,8 +17,11 @@ def cards_from_rows(tx: Tx, rows: list[Row]) -> list[Card]:
     for row in queries.labels_for_cards(tx, ids):
         labels.setdefault(row["card_id"], []).append(Label(id=row["id"], name=row["name"], color=row["color"]))
     acceptance: dict[str, list[AcceptanceItem]] = {}
-    for row in queries.acceptance_for_cards(tx, ids):
-        item = AcceptanceItem(id=row["id"], text=row["text"], order=row["ord"], done=bool(row["done"]))
+    for row in acceptance_queries.acceptance_for_cards(tx, ids):
+        item = AcceptanceItem(
+            id=row["id"], text=row["text"], order=row["ord"], done=bool(row["done"]),
+            note=row["note"], n=int(row["ord"]) + 1,
+        )
         acceptance.setdefault(row["card_id"], []).append(item)
     links: dict[str, list[CardLink]] = {}
     for row in queries.links_for_cards(tx, ids):
@@ -30,6 +33,10 @@ def cards_from_rows(tx: Tx, rows: list[Row]) -> list[Card]:
             links=links.get(row["id"], []), labels=labels.get(row["id"], []), claimed_by=row["claimed_by"],
             claimed_at=row["claimed_at"], branch=row["branch"], plan_section_id=row["plan_section_id"],
             idempotency_key=row["idempotency_key"], position=row["position"], created_at=row["created_at"],
+            later=bool(row["later"]),
+            owner_task=bool(row["owner_task"]),
+            review_note=row["review_note"],
+            review_url=row["review_url"],
         )
         for row in rows
     ]
@@ -44,11 +51,11 @@ def replace_labels(tx: Tx, card_id: str, labels: list[Label]) -> None:
 def replace_acceptance(tx: Tx, card_id: str, items: list[AcceptanceItem]) -> None:
     from app.db import new_id
 
-    mine = {row["id"] for row in queries.acceptance_ids(tx, card_id)}
-    queries.delete_acceptance(tx, card_id)
+    mine = {row["id"] for row in acceptance_queries.acceptance_ids(tx, card_id)}
+    acceptance_queries.delete_acceptance(tx, card_id)
     for order, item in enumerate(items):
         item_id = item.id if item.id in mine else new_id()  # an id from another card must not be reused
-        queries.insert_acceptance(tx, item_id, card_id, item.text, order, int(item.done))
+        acceptance_queries.insert_acceptance(tx, item_id, card_id, item.text, order, int(item.done), item.note)
 
 
 def replace_links(tx: Tx, card_id: str, links: list[CardLink]) -> None:

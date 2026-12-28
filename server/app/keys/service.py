@@ -6,6 +6,7 @@ import secrets
 import string
 
 from app.auth.models import Actor
+from app.cards.agent_updates import has_unread_updates
 from app.comments.models import Comment
 from app.comments.service import row_to_comment
 from app.db import Row, Tx, new_id, now
@@ -13,6 +14,7 @@ from app.events import record_event
 from app.keys import queries
 from app.keys.errors import BadLabel, KeyNotFound, RevokedKey, UnknownKey
 from app.keys.models import AgentChanges, AgentNotifications, ApiKey, CreatedKey
+from app.rule_sets import queries as rule_set_queries
 from app.rule_sets import service as rule_sets_service
 
 KEY_ALPHABET = string.ascii_letters + string.digits
@@ -132,15 +134,19 @@ def notifications_for(tx: Tx, key: ApiKey) -> tuple[AgentNotifications | None, A
             mark_rule_set_seen(tx, key.id, latest_rules)
         if card_id and comments:
             mark_comments_read(tx, key.id, card_id, comments[-1].id)
+    updates = has_unread_updates(tx, key)
     notes = None
-    if comments or plan_updated:
-        notes = AgentNotifications(comments=comments, plan_updated=plan_updated)
+    if comments or plan_updated or updates:
+        notes = AgentNotifications(comments=comments, plan_updated=plan_updated, updates=updates)
     changes = None
     if plan_updated or rules_updated:
+        hint = rule_set_queries.rule_set_hint(tx, key.board_id) if rules_updated else None
         changes = AgentChanges(
             rule_set="updated" if rules_updated else None,
             plan="updated" if plan_updated else None,
             since_version=latest_plan if plan_updated else latest_rules,
+            rule_set_version=latest_rules if rules_updated else None,
+            rule_set_hint=(hint or "Rules updated") if rules_updated else None,
         )
     return notes, changes
 

@@ -4,6 +4,9 @@ export type BoardRuleSet = {
   markdown: string
   install: string
   agentAutoPull: boolean
+  version: number
+  hint: string
+  gitRemote: string | null
 }
 
 export function getBoardRuleSet(boardId: string) {
