@@ -6,9 +6,19 @@ from pathlib import Path
 from app.db import Row, Tx, now
 from app.events import record_event
 from app.keys.models import ApiKey
-from app.limits import PLAN_MARKDOWN_MAX, require_max_chars
+from app.limits import (
+    MAX_PLAN_VERSIONS,
+    MAX_STACK_ITEMS,
+    PLAN_MARKDOWN_MAX,
+    RULE_HINT_MAX,
+    STACK_CATALOG_ID_MAX,
+    STACK_CATEGORY_MAX,
+    STACK_NAME_MAX,
+    STACK_WHY_MAX,
+    require_max_chars,
+)
 from app.plans import queries
-from app.plans.errors import NoPlan, UnknownVersion
+from app.plans.errors import NoPlan, TooManyPlanVersions, TooManyStackItems, UnknownVersion
 from app.plans.models import (
     CardRef,
     CatalogTech,
@@ -44,9 +54,13 @@ def save_plan(tx: Tx, board_id: str, actor_id: str, markdown: str, hint: str, st
     """Store a new plan version and give every heading a stable id. Returns the new version number."""
     require_max_chars(markdown, PLAN_MARKDOWN_MAX, "Plan markdown")
     require_safe_text(markdown, "Plan markdown")
+    require_max_chars(hint, RULE_HINT_MAX, "Plan hint")
     require_safe_text(hint, "Plan hint")
     require_safe_payload([item.model_dump() for item in stack], label="Plan stack")
+    _check_stack(stack)
     versions = queries.plan_versions_for_board(tx, board_id)
+    if len(versions) >= MAX_PLAN_VERSIONS:
+        raise TooManyPlanVersions(MAX_PLAN_VERSIONS)
     version = (versions[-1]["version"] if versions else 0) + 1
     previous = versions[-1]["markdown"] if versions else ""
     # Never reuse an id the board has ever had, so an old card can never point at the wrong section.
@@ -60,6 +74,18 @@ def save_plan(tx: Tx, board_id: str, actor_id: str, markdown: str, hint: str, st
     summary = f"posted plan v{version}" if version == 1 else f"updated plan to v{version}"
     record_event(tx, board_id, actor_id, "plan_version", f"{summary} · {hint}" if hint else summary, version=version)
     return version
+
+
+def _check_stack(stack: list[StackItem]) -> None:
+    if len(stack) > MAX_STACK_ITEMS:
+        raise TooManyStackItems(MAX_STACK_ITEMS)
+    for item in stack:
+        require_max_chars(item.name, STACK_NAME_MAX, "Stack name")
+        require_max_chars(item.category, STACK_CATEGORY_MAX, "Stack category")
+        if item.catalog_id:
+            require_max_chars(item.catalog_id, STACK_CATALOG_ID_MAX, "Stack catalog id")
+        if item.why:
+            require_max_chars(item.why, STACK_WHY_MAX, "Stack reason")
 
 
 def stack_item_key(name: str, catalog_id: str | None) -> str:

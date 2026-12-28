@@ -22,16 +22,16 @@ uv run pytest
 uv run ruff check . && uv run mypy app tests seed.py
 ```
 
-GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, and semgrep on every push and pull request. A Render deploy runs only when a tag is pushed and every check has passed. Render Auto-Deploy stays off.
+GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, semgrep, the frontend lint/build, and a Docker build on every push and pull request. A Render deploy runs only when a tag on `main` is pushed and every check has passed. After deploy, the workflow checks that `GET /api/me` returns 401. Render Auto-Deploy stays off.
 
 ## Deploy
 
 1. Create or sync the `snooplog-server` web service from [`render.yaml`](../render.yaml). Keep Auto-Deploy off. Render builds only the `server/` directory (`rootDir: server`).
-2. Set production env vars on the service: `SECRET_KEY`, Turso `DATABASE_URL` and `DATABASE_AUTH_TOKEN`, `FRONTEND_URL`, `ALLOWED_HOSTS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECURE=true`.
+2. Set production env vars on the service: `SECRET_KEY` (at least 32 random characters), Turso `DATABASE_URL` and `DATABASE_AUTH_TOKEN`, `FRONTEND_URL`, `ALLOWED_HOSTS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECURE=true`.
 3. Copy the service Deploy Hook URL into the GitHub Actions secret `RENDER_DEPLOY_HOOK_URL`.
 4. Push a tag. After the checks pass, the workflow asks Render to deploy that commit.
 
-The first boot fails until `SECRET_KEY` is set.
+The first boot fails until `SECRET_KEY` is set. With `COOKIE_SECURE=true` it must be at least 32 random characters.
 
 ## Connect an agent
 

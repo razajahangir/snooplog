@@ -94,5 +94,5 @@ def verified_picture(picture: object) -> str | None:
 
 
 def require_verified_email(email_verified: object) -> None:
-    if email_verified is False:
+    if email_verified is not True:
         raise EmailUnverified()

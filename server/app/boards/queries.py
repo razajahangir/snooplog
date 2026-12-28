@@ -15,6 +15,11 @@ def boards_for_owner(tx: Tx, user_id: str) -> list[Row]:
     return tx.all("SELECT * FROM boards WHERE owner_id = :user_id ORDER BY created_at", user_id=user_id)
 
 
+def board_count_for_owner(tx: Tx, user_id: str) -> int:
+    row = tx.one("SELECT COUNT(*) AS count FROM boards WHERE owner_id = :user_id", user_id=user_id)
+    return int(row["count"]) if row else 0
+
+
 def insert_board(
     tx: Tx,
     board_id: str,

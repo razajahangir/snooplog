@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field
 
-from app.limits import COMMENT_BODY_MAX
+from app.limits import COMMENT_BODY_MAX, COMMENT_REASON_MAX
 from app.safe_input import check_safe_text
 from app.wire import Api
 
@@ -29,5 +29,6 @@ class CommentCreate(Api):
     kind: CommentKind = "message"
     reason: Annotated[
         str | None,
+        Field(default=None, max_length=COMMENT_REASON_MAX),
         AfterValidator(lambda value: check_safe_text(value) if value is not None else value),
     ] = None

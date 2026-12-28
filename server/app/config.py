@@ -38,13 +38,15 @@ class Settings:
     dev_login: bool  # lets anyone sign in as a local test user: never turn this on in production
 
 
+_WEAK_SECRETS = frozenset({"dev-only-change-me", "test-secret", "changeme", "secret", "change-me"})
+
+
 def load_settings() -> Settings:
     """Build Settings from `.env` and the environment. Fails early if the secret key is missing."""
     _load_dotenv()
     secret_key = os.environ.get("SECRET_KEY", "")
-    if not secret_key:
-        raise RuntimeError("SECRET_KEY is not set. See .env.example.")
     cookie_secure = os.environ.get("COOKIE_SECURE", "true").lower() != "false"
+    _require_secret_key(secret_key, cookie_secure)
     return Settings(
         database_url=os.environ.get("DATABASE_URL", "file:snooplog.db"),
         database_auth_token=os.environ.get("DATABASE_AUTH_TOKEN", ""),
@@ -58,6 +60,17 @@ def load_settings() -> Settings:
         allowed_hosts=_allowed_hosts(cookie_secure),
         dev_login=os.environ.get("DEV_LOGIN", "false").lower() == "true",
     )
+
+
+def _require_secret_key(secret_key: str, cookie_secure: bool) -> None:
+    """Local short secrets stay allowed. Production refuses short or example values."""
+    if not secret_key:
+        raise RuntimeError("SECRET_KEY is not set. See .env.example.")
+    if not cookie_secure:
+        return
+    weak = secret_key in _WEAK_SECRETS or secret_key.startswith("dev-only")
+    if len(secret_key) < 32 or weak:
+        raise RuntimeError("SECRET_KEY must be at least 32 random characters when COOKIE_SECURE is true.")
 
 
 def _hostname(value: str) -> str:

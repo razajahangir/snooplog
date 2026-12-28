@@ -72,18 +72,8 @@ def test_valid_branch_is_stored_without_a_git_remote(db: Database, world: World)
     assert "branch_pushed" in event_types(db, world.board_id)
 
 
-def test_branch_is_stored_even_when_a_git_remote_is_set(
-    db: Database, world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_branch_is_stored_even_when_a_git_remote_is_set(db: Database, world: World) -> None:
     """Branches are monitoring labels only — existence on the remote is never checked."""
-
-    def public_dns(host: str, *args: object, **kwargs: object) -> list[tuple[object, ...]]:
-        del host, args, kwargs
-        import socket
-
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
-
-    monkeypatch.setattr("socket.getaddrinfo", public_dns)
     with db.transaction() as tx:
         boards.update_board(
             tx, world.board_id, world.user_id, world.actor_id, BoardPatch(git_remote="https://example.com/repo.git")

@@ -76,7 +76,7 @@ async def test_sse_subscribe_caps_per_board() -> None:
 async def test_openapi_hidden_when_cookie_secure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.main import create_app
 
-    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-production-mode!!")
     monkeypatch.setenv("DATABASE_URL", f"file:{tmp_path / 'prod.db'}")
     monkeypatch.setenv("COOKIE_SECURE", "true")
     monkeypatch.setenv("ALLOWED_HOSTS", "test")
@@ -91,7 +91,7 @@ async def test_openapi_hidden_when_cookie_secure(tmp_path: Path, monkeypatch: py
 async def test_production_accepts_api_snooplog_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.main import create_app
 
-    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-production-mode!!")
     monkeypatch.setenv("DATABASE_URL", f"file:{tmp_path / 'prod-host.db'}")
     monkeypatch.setenv("COOKIE_SECURE", "true")
     monkeypatch.delenv("ALLOWED_HOSTS", raising=False)

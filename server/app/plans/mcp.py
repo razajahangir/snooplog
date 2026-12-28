@@ -7,7 +7,7 @@ from pydantic import AfterValidator, Field
 from app.db import Tx
 from app.keys.models import ApiKey
 from app.keys.service import mark_plan_seen
-from app.limits import PLAN_MARKDOWN_MAX
+from app.limits import PLAN_MARKDOWN_MAX, RULE_HINT_MAX, STACK_CATALOG_ID_MAX, STACK_WHY_MAX
 from app.mcp.tools import tool
 from app.plans.errors import PlanForbidden
 from app.plans.models import NewStackItem, StackItem
@@ -16,7 +16,7 @@ from app.plans.service import save_plan as store_plan
 from app.safe_input import check_safe_text
 
 PlanMarkdown = Annotated[str, Field(max_length=PLAN_MARKDOWN_MAX), AfterValidator(check_safe_text)]
-SafeHint = Annotated[str, AfterValidator(check_safe_text)]
+SafeHint = Annotated[str, Field(max_length=RULE_HINT_MAX), AfterValidator(check_safe_text)]
 
 
 @tool
@@ -51,9 +51,10 @@ def add_stack(
     category: Annotated[str, Field(min_length=1, max_length=80), AfterValidator(check_safe_text)],
     why: Annotated[
         str | None,
+        Field(default=None, max_length=STACK_WHY_MAX),
         AfterValidator(lambda value: check_safe_text(value) if value is not None else value),
     ] = None,
-    catalog_id: str | None = None,
+    catalog_id: Annotated[str | None, Field(default=None, max_length=STACK_CATALOG_ID_MAX)] = None,
 ) -> Any:
     """Append one technology to the current stack as a new plan version. Stack history is versioned
     this way. A duplicate (same catalog id, or the same name when there is no catalog id) changes nothing.

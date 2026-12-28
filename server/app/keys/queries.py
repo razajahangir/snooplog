@@ -57,6 +57,11 @@ def board_owned_by(tx: Tx, board_id: str, user_id: str) -> Row | None:
     )
 
 
+def key_count_for_board(tx: Tx, board_id: str) -> int:
+    row = tx.one("SELECT COUNT(*) AS count FROM api_keys WHERE board_id = :board_id", board_id=board_id)
+    return int(row["count"]) if row else 0
+
+
 def keys_for_owner(tx: Tx, user_id: str) -> list[Row]:
     return tx.all(
         """SELECT api_keys.* FROM api_keys

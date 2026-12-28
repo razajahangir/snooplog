@@ -4,6 +4,15 @@ from typing import Literal
 
 from pydantic import Field
 
+from app.limits import (
+    BOARD_BACKGROUND_MAX,
+    BOARD_NAME_MAX,
+    GIT_REMOTE_MAX,
+    LABEL_NAME_MAX,
+    MODULE_COLOR_MAX,
+    MODULE_NAME_MAX,
+    THEME_ID_MAX,
+)
 from app.wire import Api
 
 LabelColor = Literal["blue", "purple", "green", "orange", "red", "pink", "gray"]
@@ -11,7 +20,7 @@ LabelColor = Literal["blue", "purple", "green", "orange", "red", "pink", "gray"]
 
 class Label(Api):
     id: str
-    name: str
+    name: str = Field(max_length=LABEL_NAME_MAX)
     color: LabelColor
 
 
@@ -54,20 +63,20 @@ class TrailEvent(Api):
 
 
 class BoardCreate(Api):
-    name: str = Field(min_length=1, max_length=100)
-    background: str
+    name: str = Field(min_length=1, max_length=BOARD_NAME_MAX)
+    background: str = Field(max_length=BOARD_BACKGROUND_MAX)
 
 
 class BoardPatch(Api):
-    name: str | None = None
-    background: str | None = None
-    theme_id: str | None = None
+    name: str | None = Field(default=None, max_length=BOARD_NAME_MAX)
+    background: str | None = Field(default=None, max_length=BOARD_BACKGROUND_MAX)
+    theme_id: str | None = Field(default=None, max_length=THEME_ID_MAX)
     background_image: str | None = None
     agent_auto_pull: bool | None = None
-    git_remote: str | None = None
+    git_remote: str | None = Field(default=None, max_length=GIT_REMOTE_MAX)
     labels: list[Label] | None = None  # the full list: missing labels are deleted everywhere
 
 
 class ModuleCreate(Api):
-    name: str
-    color: str
+    name: str = Field(min_length=1, max_length=MODULE_NAME_MAX)
+    color: str = Field(max_length=MODULE_COLOR_MAX)

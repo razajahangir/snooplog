@@ -104,6 +104,16 @@ class TooManyCards(AppError):
         super().__init__("too_many_cards", f"Send at most {max_cards} cards per call.", 400)
 
 
+class TooManyCardsOnBoard(AppError):
+    def __init__(self, limit: int) -> None:
+        super().__init__("limit_reached", f"A board can have at most {limit} cards.", 400)
+
+
+class MarkClearForbidden(AppError):
+    def __init__(self) -> None:
+        super().__init__("forbidden", "Agents cannot clear Later or Owner's task. A person does that.", 403)
+
+
 class UnknownSection(AppError):
     def __init__(self, section_id: str) -> None:
         super().__init__("unknown_section", f'Unknown plan section "{section_id}". Use an id from get_plan.', 400)

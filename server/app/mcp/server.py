@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth.service import agent_from_header
 from app.boards.errors import BoardArchived
 from app.boards.service import board_is_archived
+from app.client_ip import client_ip
 from app.db import Tx
 from app.errors import AppError, RateLimited
 from app.keys.models import ApiKey
@@ -81,7 +82,7 @@ def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., A
         context: Context[Any, Any, Any] = arguments.pop("context")
         request = context.request_context.request
         authorization = request.headers.get("authorization") if request else None
-        ip = request.client.host if request and request.client else "unknown"
+        ip = client_ip(request) if request else "unknown"
         data, (notifications, changes) = await run_in_threadpool(_run_tool, app, fn, arguments, authorization, ip)
         return _reply(data, notifications, changes)
 
@@ -104,8 +105,6 @@ def _run_tool(
     ip: str,
 ) -> tuple[Any, Any]:
     limiter = app.state.limiter
-    if limiter.count(f"keyfail:{ip}", 60) >= 10:
-        raise RateLimited("Too many failed attempts. Try again in a minute.")
     with app.state.db.transaction() as tx:
         agent = _agent_or_count_failure(tx, limiter, authorization, ip)
         if board_is_archived(tx, agent.board_id):
@@ -122,8 +121,9 @@ def _agent_or_count_failure(tx: Tx, limiter: RateLimiter, authorization: str | N
     try:
         return agent_from_header(tx, authorization)
     except AppError as error:
-        if error.status == 401:
-            limiter.hit(f"keyfail:{ip}", 60)  # wrong, revoked or missing key
+        if error.status == 401 and limiter.hit(f"keyfail:{ip}", 60) > 10:
+            # Lock out only further failures. A valid key is never blocked by this counter.
+            raise RateLimited("Too many failed attempts. Try again in a minute.") from error
         raise
 
 

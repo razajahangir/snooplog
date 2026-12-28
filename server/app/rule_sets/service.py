@@ -1,13 +1,13 @@
 """The one rule set on a board. Agents read it with `get_rule_set`."""
 
 from app.db import Tx
-from app.limits import RULE_HINT_MAX, require_max_chars
+from app.limits import RULE_HINT_MAX, RULE_MARKDOWN_MAX, require_max_chars
 from app.rule_sets import queries
 from app.rule_sets.default_rule_set import DEFAULT_RULE_SET, INSTALL_HINT
 from app.rule_sets.errors import EmptyRuleSet, RuleSetBoardNotFound, RuleSetTooLong
 from app.rule_sets.models import BoardRuleSet
 
-MAX_MARKDOWN = 50_000
+MAX_MARKDOWN = RULE_MARKDOWN_MAX
 
 
 def for_board(tx: Tx, board_id: str) -> BoardRuleSet:

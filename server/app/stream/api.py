@@ -1,6 +1,7 @@
 """Server-Sent Events: every new trail event on a board, as it happens."""
 
 import asyncio
+import time
 from collections import deque
 from collections.abc import AsyncIterator
 
@@ -13,12 +14,14 @@ from app.auth.api import load_user
 from app.boards import service as boards
 from app.boards.models import TrailEvent
 from app.db import Database
+from app.errors import AppError
 from app.stream.service import RECENT, latest_event_id, newest_events
 
 router = APIRouter(prefix="/api", tags=["stream"])
 
 KEEPALIVE_SECONDS = 15
 POLL_SECONDS = 2  # also look in the database, so events written by another server process arrive too
+SESSION_RECHECK_SECONDS = 15  # close the stream after logout; tests monkeypatch this short
 
 
 @router.get("/boards/{board_id}/stream")
@@ -52,13 +55,29 @@ async def _messages(
 ) -> AsyncIterator[str]:
     sent: deque[str] = deque(maxlen=RECENT * 4)  # ids already sent, so no event goes out twice
     idle = 0.0
+    last_check = time.monotonic()
     try:
         while not await request.is_disconnected():
+            if time.monotonic() - last_check >= SESSION_RECHECK_SECONDS:
+                if not await run_in_threadpool(_session_still_valid, request, board_id, db):
+                    break
+                last_check = time.monotonic()
             yielded, idle = await _next_frames(request, db, board_id, started_at, queue, sent, idle)
             for frame in yielded:
                 yield frame
     finally:
         events.unsubscribe(board_id, queue)
+
+
+def _session_still_valid(request: Request, board_id: str, db: Database) -> bool:
+    """False when the session row is gone or the board is no longer readable."""
+    try:
+        with db.read_transaction() as tx:
+            user = load_user(tx, request)
+            boards.get_board(tx, board_id, user.id)
+    except AppError:
+        return False
+    return True
 
 
 async def _next_frames(

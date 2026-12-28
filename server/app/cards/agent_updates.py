@@ -13,7 +13,8 @@ def updates_for_agent(tx: Tx, key: ApiKey) -> list[BoardUpdate]:
     """Events since this key last called `get_updates`, oldest first. Caps at 50."""
     cursor = _cursor(tx, key.id)
     rows = update_queries.updates_after(
-        tx, key.board_id, cursor[0], cursor[1], key.created_at, MAX_UPDATES
+        tx, key.board_id, cursor[0], cursor[1], key.created_at, MAX_UPDATES,
+        int(key.all_labels), key.id,
     )
     if rows:
         _save_cursor(tx, key.id, rows[-1]["at"], rows[-1]["id"])
@@ -27,7 +28,8 @@ def has_unread_updates(tx: Tx, key: ApiKey) -> bool:
     """True when someone else changed the board since this key last called `get_updates`."""
     cursor = _cursor(tx, key.id)
     rows = update_queries.updates_after(
-        tx, key.board_id, cursor[0], cursor[1], key.created_at, 1, exclude_actor_id=key.actor_id
+        tx, key.board_id, cursor[0], cursor[1], key.created_at, 1,
+        int(key.all_labels), key.id, exclude_actor_id=key.actor_id,
     )
     return bool(rows)
 

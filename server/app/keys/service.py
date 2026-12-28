@@ -12,8 +12,9 @@ from app.comments.service import row_to_comment
 from app.db import Row, Tx, new_id, now
 from app.events import record_event
 from app.keys import queries
-from app.keys.errors import BadLabel, KeyNotFound, RevokedKey, UnknownKey
+from app.keys.errors import BadLabel, KeyNotFound, RevokedKey, TooManyKeys, UnknownKey
 from app.keys.models import AgentChanges, AgentNotifications, ApiKey, CreatedKey
+from app.limits import MAX_KEYS_PER_BOARD
 from app.rule_sets import queries as rule_set_queries
 from app.rule_sets import service as rule_sets_service
 
@@ -38,6 +39,8 @@ def create_key(
     tx: Tx, board_id: str, human_actor_id: str, name: str, all_labels: bool, label_ids: list[str]
 ) -> CreatedKey:
     """Create a key and the agent actor it acts as. The raw key is returned here, once, and never again."""
+    if queries.key_count_for_board(tx, board_id) >= MAX_KEYS_PER_BOARD:
+        raise TooManyKeys(MAX_KEYS_PER_BOARD)
     _check_labels_belong_to_board(tx, board_id, label_ids)
     raw = new_raw_key()
     actor_id, key_id = new_id(), new_id()

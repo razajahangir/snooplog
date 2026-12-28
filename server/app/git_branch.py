@@ -1,13 +1,13 @@
-"""Validate branch names and board git remote URLs (SSRF-safe storage only — no network verification)."""
+"""Validate branch names and board git remote URLs (storage only — the server never fetches them)."""
 
 from __future__ import annotations
 
 import ipaddress
 import re
-import socket
 from urllib.parse import urlparse
 
 from app.errors import InvalidBranch, InvalidRemote
+from app.limits import GIT_REMOTE_MAX
 
 # A single git ref (no leading slash, no '..', no spaces). Examples: feat/sl-38, main.
 _BRANCH = re.compile(r"^(?!/)(?!.*(?:\.\.|@{|//))[A-Za-z0-9][A-Za-z0-9._/-]{0,198}[A-Za-z0-9]$")
@@ -17,6 +17,7 @@ _BLOCKED_NETS = (
     ipaddress.ip_network("100.64.0.0/10"),
     ipaddress.ip_network("0.0.0.0/8"),
 )
+_BLOCKED_NAMES = frozenset({"localhost", "metadata", "metadata.google.internal"})
 
 
 def check_branch_name(name: str) -> None:
@@ -28,12 +29,14 @@ def check_branch_name(name: str) -> None:
 
 
 def validate_git_remote(remote: str) -> str:
-    """Accept only https:// remotes whose host is not private/loopback/metadata.
+    """Accept only https:// remotes whose host is not a private, loopback, or metadata literal.
 
-    Used when *storing* a board remote for monitoring. The server never fetches the remote;
-    this still blocks storing SSRF-shaped URLs (literal or DNS-resolved).
+    Used when *storing* a board remote for monitoring. The server never fetches the remote
+    and never resolves DNS. Literal blocked addresses and localhost/metadata names are refused.
     """
     value = (remote or "").strip()
+    if len(value) > GIT_REMOTE_MAX:
+        raise InvalidRemote(f"Git remote must be at most {GIT_REMOTE_MAX} characters.")
     if not value:
         raise InvalidRemote("Git remote must be an https:// URL.")
     if value.startswith(("http://", "ssh://", "git@", "file:", "git://")):
@@ -53,26 +56,16 @@ def validate_git_remote(remote: str) -> str:
 
 
 def _assert_public_host(host: str) -> None:
-    """Reject hosts that are, or resolve to, private / loopback / link-local / metadata addresses."""
+    """Reject literal blocked IPs and localhost/metadata hostnames. Other names are stored as-is."""
+    name = host.rstrip(".").lower()
+    if name in _BLOCKED_NAMES or name.endswith(".localhost"):
+        raise InvalidRemote("Git remote must not point at a private, loopback, or link-local address.")
     try:
         literal = ipaddress.ip_address(host)
     except ValueError:
-        literal = None
-    if literal is not None:
-        if _is_blocked_ip(literal):
-            raise InvalidRemote("Git remote must not point at a private, loopback, or link-local address.")
         return
-
-    try:
-        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except socket.gaierror as error:
-        raise InvalidRemote("Could not resolve git remote host.") from error
-    if not infos:
-        raise InvalidRemote("Could not resolve git remote host.")
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if _is_blocked_ip(ip):
-            raise InvalidRemote("Git remote host resolves to a private, loopback, or link-local address.")
+    if _is_blocked_ip(literal):
+        raise InvalidRemote("Git remote must not point at a private, loopback, or link-local address.")
 
 
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:

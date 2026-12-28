@@ -6,7 +6,7 @@ from pydantic import AfterValidator, BaseModel, Field, field_validator, model_va
 
 from app.boards.models import Label
 from app.comments.models import Comment
-from app.limits import CARD_DESCRIPTION_MAX
+from app.limits import ACCEPTANCE_TEXT_MAX, CARD_DESCRIPTION_MAX, CHECK_NOTE_MAX, LABEL_NAME_MAX, MAX_LABELS_PER_BOARD
 from app.safe_input import MAX_INPUT_DEPTH, check_safe_depth, check_safe_text
 from app.wire import Api, SafeText
 
@@ -15,10 +15,10 @@ Status = Literal["backlog", "todo", "in_progress", "blocked", "review", "done"]
 
 class AcceptanceItem(Api):
     id: str = ""  # empty on input means "give it a new id"
-    text: str
+    text: str = Field(max_length=ACCEPTANCE_TEXT_MAX)
     order: int = 0
     done: bool = False
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=CHECK_NOTE_MAX)
     n: int = 0  # 1-based check number for agents; 0 means "fill from order"
 
 
@@ -136,7 +136,9 @@ class NewAgentCard(BaseModel):
         str | None,
         AfterValidator(lambda value: check_safe_text(value) if value is not None else value),
     ] = None
-    labels: list[str] | None = None  # omitted: the card gets the key's own label scope
+    labels: list[Annotated[str, Field(max_length=LABEL_NAME_MAX)]] | None = Field(
+        default=None, max_length=MAX_LABELS_PER_BOARD
+    )  # omitted: the card gets the key's own label scope
     acceptance: list[SafeText] = []
 
     @model_validator(mode="after")

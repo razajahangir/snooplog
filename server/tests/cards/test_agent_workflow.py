@@ -3,8 +3,10 @@
 import pytest
 from fastapi import FastAPI
 
+from app.boards.models import Label
 from app.cards import agent_cards, agent_create, agent_finish, agent_updates
 from app.cards import service as cards
+from app.cards.dependencies import add_dependency
 from app.cards.models import CardCreate, CardPatch, NewAgentCard
 from app.db import Database
 from app.errors import AppError
@@ -92,6 +94,69 @@ def test_owner_task_needs_a_reason(db: Database, world: World, make_key: MakeKey
         with pytest.raises(AppError) as error:
             agent_cards.update_card_for_agent(tx, agent, "SM-1", None, None, None, owner_task=True)
     assert error.value.code == "invalid_field"
+
+
+def test_agent_cannot_clear_later_or_owner_task(db: Database, world: World, make_key: MakeKey) -> None:
+    _, agent = make_key()
+    with db.transaction() as tx:
+        cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(later=True, owner_task=True))
+        with pytest.raises(AppError) as later_error:
+            agent_cards.update_card_for_agent(tx, agent, "SM-1", None, None, None, later=False)
+        with pytest.raises(AppError) as owner_error:
+            agent_cards.update_card_for_agent(tx, agent, "SM-1", None, None, None, owner_task=False)
+        marked = cards.get_card(tx, world.card_ids[0])
+        cleared = cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(later=False, owner_task=False))
+    assert later_error.value.code == "forbidden"
+    assert owner_error.value.code == "forbidden"
+    assert marked.later is True
+    assert marked.owner_task is True
+    assert cleared.later is False
+    assert cleared.owner_task is False
+
+
+def test_scoped_updates_skip_other_labels_and_deletes(db: Database, world: World, make_key: MakeKey) -> None:
+    design = Label(id=world.labels["design"], name="design", color="purple")
+    dev = Label(id=world.labels["dev"], name="dev", color="blue")
+    _, scoped = make_key("Design", label_names=["design"])
+    _, full = make_key("Full")
+    with db.transaction() as tx:
+        cards.create_card(tx, world.board_id, world.actor_id, CardCreate(title="Design card", labels=[design]))
+        secret = cards.create_card(tx, world.board_id, world.actor_id, CardCreate(title="Secret card", labels=[dev]))
+        cards.delete_card(tx, secret.id, world.actor_id)
+        cards.create_card(tx, world.board_id, world.actor_id, CardCreate(title="Later design", labels=[design]))
+    with db.transaction() as tx:
+        scoped_updates = agent_updates.updates_for_agent(tx, scoped)
+        scoped_again = agent_updates.updates_for_agent(tx, scoped)
+        full_updates = agent_updates.updates_for_agent(tx, full)
+        unread_after_hidden = agent_updates.has_unread_updates(tx, scoped)
+    scoped_text = " ".join(item.heading for item in scoped_updates)
+    full_text = " ".join(item.heading for item in full_updates)
+    assert "Design card" in scoped_text
+    assert "Later design" in scoped_text
+    assert "Secret card" not in scoped_text
+    assert "deleted" not in scoped_text
+    assert scoped_again == []
+    assert unread_after_hidden is False
+    assert "Secret card" in full_text
+    assert any(item.type == "card_deleted" for item in full_updates)
+
+
+def test_scoped_key_hides_out_of_scope_dependency_titles(db: Database, world: World, make_key: MakeKey) -> None:
+    design = Label(id=world.labels["design"], name="design", color="purple")
+    dev = Label(id=world.labels["dev"], name="dev", color="blue")
+    _, scoped = make_key("Design", label_names=["design"])
+    _, full = make_key("Full")
+    with db.transaction() as tx:
+        cards.update_card(tx, world.card_ids[0], world.actor_id, CardPatch(labels=[design]))
+        cards.update_card(
+            tx, world.card_ids[1], world.actor_id, CardPatch(labels=[dev], title="Secret dependency")
+        )
+        add_dependency(tx, world.card_ids[0], world.card_ids[1], world.actor_id)
+        hidden = agent_cards.get_card_for_agent(tx, scoped, "SM-1")
+        visible = agent_cards.get_card_for_agent(tx, full, "SM-1")
+    assert hidden.blocked_by_dependencies is True
+    assert hidden.dependencies == []
+    assert visible.dependencies[0].title == "Secret dependency"
 
 
 def test_get_updates_sees_a_human_card_and_then_clears(
