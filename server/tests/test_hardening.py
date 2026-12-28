@@ -88,6 +88,21 @@ async def test_openapi_hidden_when_cookie_secure(tmp_path: Path, monkeypatch: py
         assert (await client.get("/openapi.json")).status_code == 404
 
 
+async def test_production_accepts_api_snooplog_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("DATABASE_URL", f"file:{tmp_path / 'prod-host.db'}")
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    monkeypatch.delenv("ALLOWED_HOSTS", raising=False)
+    app = create_app()
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="https://api.snooplog.dev") as client:
+        assert (await client.get("/api/me")).status_code == 401
+    async with httpx.AsyncClient(transport=transport, base_url="https://evil.example") as client:
+        assert (await client.get("/api/me")).status_code == 400
+
+
 async def test_chunked_body_disconnect_mid_stream_aborts_without_hang() -> None:
     """C1: client hangs up mid-chunked body → abort cleanly; must not spin the event loop."""
     request = _request_from_messages(

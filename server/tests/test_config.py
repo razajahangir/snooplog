@@ -23,3 +23,11 @@ def test_load_settings_reads_secret_key(monkeypatch: pytest.MonkeyPatch) -> None
     settings = load_settings()
     assert settings.secret_key == "test-secret"
     assert settings.cookie_secure is False
+
+
+def test_allowed_hosts_accept_urls_and_production_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    monkeypatch.setenv("ALLOWED_HOSTS", "https://api.snooplog.dev, extra.example")
+    settings = load_settings()
+    assert settings.allowed_hosts == ("api.snooplog.dev", "extra.example", "app.snooplog.dev")

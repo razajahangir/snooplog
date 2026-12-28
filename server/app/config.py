@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 _ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
@@ -43,6 +44,7 @@ def load_settings() -> Settings:
     secret_key = os.environ.get("SECRET_KEY", "")
     if not secret_key:
         raise RuntimeError("SECRET_KEY is not set. See .env.example.")
+    cookie_secure = os.environ.get("COOKIE_SECURE", "true").lower() != "false"
     return Settings(
         database_url=os.environ.get("DATABASE_URL", "file:snooplog.db"),
         database_auth_token=os.environ.get("DATABASE_AUTH_TOKEN", ""),
@@ -51,10 +53,27 @@ def load_settings() -> Settings:
         google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
         google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
         frontend_url=os.environ.get("FRONTEND_URL", "http://localhost:5173"),
-        cookie_secure=os.environ.get("COOKIE_SECURE", "true").lower() != "false",
+        cookie_secure=cookie_secure,
         session_days=int(os.environ.get("SESSION_DAYS", "30")),
-        allowed_hosts=tuple(
-            host.strip() for host in os.environ.get("ALLOWED_HOSTS", "").split(",") if host.strip()
-        ),
+        allowed_hosts=_allowed_hosts(cookie_secure),
         dev_login=os.environ.get("DEV_LOGIN", "false").lower() == "true",
     )
+
+
+def _hostname(value: str) -> str:
+    """Turn a hostname or URL into a bare hostname."""
+    text = value.strip()
+    if "://" in text:
+        return urlparse(text).hostname or ""
+    return text.split("/")[0].split(":")[0]
+
+
+def _allowed_hosts(cookie_secure: bool) -> tuple[str, ...]:
+    """Hosts the API and /mcp accept. Production always includes the live Snooplog names."""
+    hosts = [_hostname(part) for part in os.environ.get("ALLOWED_HOSTS", "").split(",")]
+    names = [host for host in hosts if host]
+    if cookie_secure:
+        for host in ("api.snooplog.dev", "app.snooplog.dev"):
+            if host not in names:
+                names.append(host)
+    return tuple(names)

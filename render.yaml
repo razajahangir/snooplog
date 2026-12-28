@@ -23,9 +23,9 @@ services:
       - key: DATABASE_AUTH_TOKEN
         sync: false
       - key: FRONTEND_URL
-        sync: false
+        value: https://app.snooplog.dev
       - key: ALLOWED_HOSTS
-        sync: false
+        value: api.snooplog.dev
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
