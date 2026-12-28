@@ -87,14 +87,14 @@ export function Modal({
                 <span className="h-1 w-10 rounded-full bg-foreground/20" />
               </div>
               <div className="mb-4 flex items-center gap-3">
-                <h2 id="modal-title" className="min-w-0 flex-1 font-serif text-[22px] leading-tight font-medium tracking-[-0.014em] text-foreground">
+                <h2 id="modal-title" className="min-w-0 flex-1 text-[19px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
                   {title}
                 </h2>
                 <button
                   type="button"
                   aria-label="Close"
                   onClick={onClose}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-veil/45 text-muted transition-colors hover:bg-veil/75 hover:text-foreground sm:h-8 sm:w-8"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-bubble text-muted transition-colors hover:bg-hover hover:text-foreground sm:h-8 sm:w-8"
                 >
                   <X className="h-4 w-4" />
                 </button>

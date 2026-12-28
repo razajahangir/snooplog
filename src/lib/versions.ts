@@ -5,14 +5,14 @@ export type VersionColor = { name: string; bg: string; bar: string; fg: string }
 
 /** One palette for every place a plan version shows up (plan, sidebar, trail, feed). v1 is the neutral "original". */
 const PALETTE: VersionColor[] = [
-  { name: 'Original', bg: 'light-dark(#eeece3, #2a2f2c)', bar: '#8a8f8a', fg: 'light-dark(#3f4642, #c3c9c2)' },
-  { name: 'Green', bg: 'light-dark(#dff2e8, #1a3a2c)', bar: '#2fa070', fg: 'light-dark(#0f5c40, #9adfc0)' },
-  { name: 'Lime', bg: 'light-dark(#eaf3cf, #2c3514)', bar: '#8aa82a', fg: 'light-dark(#4a5e0c, #cfe08c)' },
-  { name: 'Amber', bg: 'light-dark(#fbeccb, #3d2f0e)', bar: '#d9a21b', fg: 'light-dark(#6b4a05, #f0cf82)' },
-  { name: 'Coral', bg: 'light-dark(#fbdfd6, #44251b)', bar: '#d9694a', fg: 'light-dark(#7a2f19, #f5b7a3)' },
-  { name: 'Violet', bg: 'light-dark(#e9e0f6, #2e2442)', bar: '#8a64c8', fg: 'light-dark(#4d2f86, #cdb5f3)' },
-  { name: 'Blue', bg: 'light-dark(#dce9f7, #1c3145)', bar: '#3f8fd6', fg: 'light-dark(#1d4e80, #a9d0f5)' },
-  { name: 'Pink', bg: 'light-dark(#f8dfea, #42202f)', bar: '#d0568f', fg: 'light-dark(#8a2459, #f3b0cf)' },
+  { name: 'Original', bg: 'light-dark(#f0f0f3, #222327)', bar: '#8b8e98', fg: 'light-dark(#4b4e55, #b4b7c0)' },
+  { name: 'Green', bg: 'light-dark(#e6f4ee, #12291f)', bar: '#25a274', fg: 'light-dark(#0c6547, #7fd9b4)' },
+  { name: 'Teal', bg: 'light-dark(#e4f4f6, #11282c)', bar: '#2a9cab', fg: 'light-dark(#13616c, #83d0da)' },
+  { name: 'Amber', bg: 'light-dark(#fcf1e0, #2e2212)', bar: '#d9902f', fg: 'light-dark(#87530f, #ecbd7e)' },
+  { name: 'Coral', bg: 'light-dark(#fdecea, #331817)', bar: '#dc4f49', fg: 'light-dark(#a82a26, #f5a19c)' },
+  { name: 'Violet', bg: 'light-dark(#f1edfc, #211b35)', bar: '#8b6fe0', fg: 'light-dark(#5f43b2, #bdaaf5)' },
+  { name: 'Blue', bg: 'light-dark(#eaf1fd, #172236)', bar: '#5586e3', fg: 'light-dark(#2a56a8, #9dbdf5)' },
+  { name: 'Pink', bg: 'light-dark(#fcebf3, #311826)', bar: '#d45a94', fg: 'light-dark(#9c2e65, #f0a3c8)' },
 ]
 
 export function versionColor(version: number): VersionColor {

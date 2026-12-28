@@ -25,7 +25,7 @@ async function fileToBackground(file: File) {
     canvas.height = Math.max(1, Math.round(img.height * scale))
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Could not read that image.')
-    ctx.fillStyle = '#f3efe4'
+    ctx.fillStyle = '#f7f7f8'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
     return canvas.toDataURL('image/jpeg', 0.82)

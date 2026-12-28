@@ -123,8 +123,8 @@ export function CardRow({
             className="field field-pill w-auto min-w-[132px] max-w-full text-foreground lg:w-[132px]"
             style={{
               paddingLeft: 28,
-              backgroundColor: `color-mix(in srgb, var(--lane-${card.laneId}) 18%, var(--surface))`,
-              borderColor: `color-mix(in srgb, var(--lane-${card.laneId}) 55%, var(--line))`,
+              backgroundColor: `color-mix(in srgb, var(--lane-${card.laneId}) 10%, var(--surface))`,
+              borderColor: `color-mix(in srgb, var(--lane-${card.laneId}) 28%, var(--line))`,
               color: 'var(--foreground)',
             }}
           >

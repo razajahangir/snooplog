@@ -94,8 +94,8 @@ function OverviewFields({
               onChange={(e) => onMove(e.target.value as LaneId)}
               className="field text-foreground"
               style={{
-                backgroundColor: `color-mix(in srgb, var(--lane-${card.laneId}) 18%, var(--surface))`,
-                borderColor: `color-mix(in srgb, var(--lane-${card.laneId}) 55%, var(--line))`,
+                backgroundColor: `color-mix(in srgb, var(--lane-${card.laneId}) 10%, var(--surface))`,
+                borderColor: `color-mix(in srgb, var(--lane-${card.laneId}) 28%, var(--line))`,
                 color: 'var(--foreground)',
               }}
             >

@@ -71,7 +71,7 @@ export function SettingsPage() {
               onClick={() => selectTab(t.id)}
               className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors md:min-h-0 md:h-8 md:px-3.5 md:text-[12.5px] ${
                 active
-                  ? 'bg-brand-soft font-semibold text-foreground'
+                  ? 'bg-hover font-semibold text-foreground'
                   : 'font-medium text-muted hover:bg-hover hover:text-foreground'
               }`}
             >

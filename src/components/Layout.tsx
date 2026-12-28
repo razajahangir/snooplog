@@ -96,7 +96,7 @@ export function Layout() {
       <DesktopSidebar boardId={boardId} now={now} open={sidebarOpen} onToggle={toggleSidebar} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="app-chrome shrink-0 border-b border-veil/40 bg-veil/24 backdrop-blur-[20px] saturate-[1.18]">
+        <div className="app-chrome shrink-0 border-b border-line bg-veil/24 backdrop-blur-[20px] saturate-[1.18]">
           <header className="flex min-h-[56px] items-center gap-2 px-3 py-1 md:h-[52px] md:min-h-0 md:gap-2.5 md:px-5 md:py-0">
             <div className="shrink-0 md:hidden">
               <SidebarLogoToggle onClick={() => setMenuOpen(true)} label="Open sidebar" />
@@ -113,7 +113,7 @@ export function Layout() {
                 type="button"
                 onClick={() => setPalette(true)}
                 aria-label="Search or jump to"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-veil/35 text-[12px] text-subtle transition-colors hover:bg-veil/50 md:flex md:h-8 md:w-auto md:items-center md:gap-2 md:px-3 lg:min-w-[210px]"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-[12px] text-subtle transition-colors hover:bg-hover md:flex md:h-8 md:w-auto md:items-center md:gap-2 md:px-3 lg:min-w-[210px]"
               >
                 <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden lg:inline">Search or jump to…</span>
@@ -143,7 +143,7 @@ export function Layout() {
                   end={item.end}
                   className={({ isActive }) =>
                     `inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-[13px] transition-colors ${
-                      isActive ? 'bg-brand-soft font-medium text-foreground' : 'text-muted hover:bg-hover'
+                      isActive ? 'bg-hover font-medium text-foreground' : 'text-muted hover:bg-hover'
                     }`
                   }
                 >

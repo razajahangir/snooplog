@@ -15,7 +15,7 @@ export function Toasts() {
             exit={{ opacity: 0, y: 8 }}
             className="pointer-events-auto"
           >
-            <GlassPanel className="rounded-[16px] border border-veil/45 px-3.5 py-2.5 text-[13px] text-foreground shadow-[0_8px_24px_rgba(21,26,23,0.1)]">
+            <GlassPanel className="rounded-[16px] border border-line px-3.5 py-2.5 text-[13px] text-foreground shadow-[0_8px_24px_rgba(15,16,20,0.1)]">
             {t.message}
             </GlassPanel>
           </motion.div>

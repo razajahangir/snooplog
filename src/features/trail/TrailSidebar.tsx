@@ -19,7 +19,7 @@ export function TrailSidebar({
   return (
     <aside className="sticky top-0 hidden w-[268px] shrink-0 space-y-3 lg:block">
       <div className="rounded-[16px] border border-line bg-surface p-4">
-        <p className="mb-3.5 font-serif text-[18px] leading-tight font-medium">This project so far</p>
+        <p className="mb-3.5 text-[16px] leading-tight font-semibold tracking-[-0.01em]">This project so far</p>
         <div className="grid grid-cols-2 gap-y-4">
           <div>
             <p className="stat text-[26px]">{done}</p>
@@ -37,7 +37,7 @@ export function TrailSidebar({
       </div>
 
       <div className="rounded-[16px] border border-line bg-surface p-4">
-        <p className="mb-3 font-serif text-[18px] leading-tight font-medium">Pinned decisions</p>
+        <p className="mb-3 text-[16px] leading-tight font-semibold tracking-[-0.01em]">Pinned decisions</p>
         {pinned.length === 0 ? (
           <p className="text-[12px] text-subtle">Decisions your agent records show up here.</p>
         ) : (

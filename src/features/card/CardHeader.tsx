@@ -44,7 +44,7 @@ export function CardHeader({
           }}
           aria-label="Card title"
           rows={1}
-          className="mt-0.5 w-full resize-none overflow-hidden bg-transparent font-serif text-[18px] leading-snug font-medium break-words text-foreground md:text-[20px]"
+          className="mt-0.5 w-full resize-none overflow-hidden bg-transparent text-[16px] leading-snug font-semibold tracking-[-0.01em] break-words text-foreground md:text-[17px]"
         />
       </div>
       {(card.laneId === 'backlog' || card.laneId === 'todo') && (

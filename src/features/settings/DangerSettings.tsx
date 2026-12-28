@@ -106,7 +106,7 @@ export function DangerSettings({ boardId }: { boardId: string }) {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-veil/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-veil/80 hover:text-foreground sm:min-w-[96px]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-bubble px-4 text-[13px] font-medium text-muted transition-colors hover:bg-hover hover:text-foreground sm:min-w-[96px]"
             >
               Cancel
             </button>

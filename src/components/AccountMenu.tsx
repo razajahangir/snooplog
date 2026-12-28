@@ -29,7 +29,7 @@ export function AccountMenu() {
         aria-label="Account menu"
         aria-expanded={open}
         title={user.name}
-        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-veil/45 bg-veil/40 text-[12px] font-medium text-foreground transition-colors hover:bg-veil/60 md:h-8 md:w-8 md:text-[11px]"
+        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-veil/40 text-[12px] font-medium text-foreground transition-colors hover:bg-hover md:h-8 md:w-8 md:text-[11px]"
       >
         {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
       </button>

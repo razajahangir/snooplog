@@ -19,7 +19,7 @@ export function EmptyState({
         <circle cx="70" cy="14" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
         <path d="M75 19 82 27" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       </svg>
-      <p className="font-serif text-[20px] leading-tight font-medium">{title}</p>
+      <p className="text-[17px] leading-tight font-semibold tracking-[-0.01em]">{title}</p>
       <p className="max-w-xs text-[13px] text-muted">{body}</p>
       {action}
     </div>
