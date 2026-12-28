@@ -67,7 +67,7 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 - **MCP `list_cards`**: short rows (`key`, `title`, `status`, `checks`, marks). Full detail stays on `get_card`.
 - **Which version added a technology**: first version of its current unbroken run in `plan_version_technologies`, items compared by `catalog_id` when set, otherwise by lowercase name (`stackOrigins` in `src/lib/versions.ts`).
 - **Plan highlighting** (which version each line came from): line diff across `plan_versions` (`src/lib/versions.ts`). Not stored; recompute.
-- **Progress by module**, tab counts, report totals: aggregates over cards.
+- Tab counts, report totals: aggregates over cards.
 - **Version colors**: by version number. Module colors: stored token name.
 
 ## Rules the backend must enforce
