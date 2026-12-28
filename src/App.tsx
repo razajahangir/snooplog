@@ -3,6 +3,7 @@ import { NotFound } from './components/NotFound'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'motion/react'
 import { Layout } from './components/Layout'
+import { Loader } from './components/Loader'
 import { BoardsHome } from './features/board/BoardsHome'
 import { BoardPage } from './features/board/BoardPage'
 import { ReportPage } from './features/board/ReportPage'
@@ -37,12 +38,7 @@ function Boot() {
         </div>
       </main>
     )
-  if (!ready)
-    return (
-      <main className="grid min-h-dvh place-items-center bg-canvas">
-        <div className="skel h-8 w-40" />
-      </main>
-    )
+  if (!ready) return <Loader />
   if (!user) return <SignIn />
   return (
     <Routes>

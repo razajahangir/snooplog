@@ -167,7 +167,7 @@ export type Board = {
   background: string
   /** Theme used while this board is open. */
   themeId: string
-  /** Background image behind glass chrome. Null when unset. */
+  /** Background image behind the page. Null when unset. */
   backgroundImage: string | null
   /** When true, agents apply plan and comment pings. When false, they ask first. */
   agentAutoPull: boolean

@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom'
 import { brand } from '../brand'
 import { connectionLabel, isKeyConnected } from '../lib/connection'
 import { useApp } from '../store/app'
-import { GlassPanel } from './GlassPanel'
+import { Panel } from './Panel'
 import { Logo } from './Logo'
 import { SidebarLogoToggle } from './SidebarLogoToggle'
 import { BOARD_DOT, BOARD_NAV, boardPath, itemClass } from './sidebarNav'
@@ -201,7 +201,7 @@ function CollapsedRail({
   return (
     <div className="flex h-full w-[52px] shrink-0 flex-col items-center">
       <div className="flex h-[52px] shrink-0 items-center justify-center">
-        <SidebarLogoToggle icon onClick={onToggle} label="Open sidebar" />
+        <SidebarLogoToggle hoverIcon onClick={onToggle} label="Open sidebar" />
       </div>
       <div className="flex flex-1 flex-col items-center gap-1 py-2">
         <NavLink
@@ -295,7 +295,7 @@ export function MobileSidebar({
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 36 }}
           >
-            <GlassPanel modal className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-[26px]">
+            <Panel modal className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-[26px]">
               <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-line/70 px-3">
                 <NavLink to="/" end onClick={onClose} className="rounded-[10px] px-1.5 py-1">
                   <Logo />
@@ -323,7 +323,7 @@ export function MobileSidebar({
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 pt-3 pb-4">
                 <SidebarBody boardId={boardId} now={now} />
               </div>
-            </GlassPanel>
+            </Panel>
           </motion.aside>
         </div>
       )}

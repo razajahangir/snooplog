@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { prettyKey } from '../lib/format'
 import { LANES } from '../types'
 import { useApp } from '../store/app'
-import { GlassPanel } from './GlassPanel'
+import { Panel } from './Panel'
 
 export function CommandPalette() {
   const open = useApp((s) => s.paletteOpen)
@@ -98,7 +98,7 @@ export function CommandPalette() {
         onClick={() => setOpen(false)}
       />
       <div className="relative w-full max-w-lg">
-        <GlassPanel
+        <Panel
           modal
           role="dialog"
           aria-modal="true"
@@ -161,7 +161,7 @@ export function CommandPalette() {
             </li>
           ))}
         </ul>
-        </GlassPanel>
+        </Panel>
       </div>
     </div>,
     document.body,

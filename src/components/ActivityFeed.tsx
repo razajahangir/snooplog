@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { shortTime } from '../lib/time'
 import { useApp } from '../store/app'
-import { GlassPanel } from './GlassPanel'
+import { Panel } from './Panel'
 import { VersionChip } from './VersionChip'
 
 export function ActivityFeed({ boardId }: { boardId: string }) {
@@ -77,14 +77,14 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
           onClick={() => setOpen(true)}
           className="fixed right-5 bottom-5 z-20 hidden bg-transparent p-0 lg:inline-flex"
         >
-          <GlassPanel className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-2 text-[12px] font-medium text-foreground shadow-[0_8px_24px_rgba(15,16,20,0.1)]">
+          <Panel className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12px] font-medium text-foreground">
             <span className="h-2 w-2 rounded-full bg-brand" />
             Live activity
-          </GlassPanel>
+          </Panel>
         </button>
       ) : (
         <aside className="fixed right-5 bottom-5 z-20 hidden w-[308px] lg:block">
-          <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(15,16,20,0.12)]">
+          <Panel className="w-full rounded-[18px] p-3.5">
             <div className="mb-2.5 flex items-center gap-2 text-[12px]">
               <span className="h-2 w-2 rounded-full bg-brand" />
               <span className="font-medium text-foreground">Live activity</span>
@@ -101,17 +101,17 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
               </button>
             </div>
             {list}
-          </GlassPanel>
+          </Panel>
         </aside>
       )}
 
       {!mobileOpen && mobileAnchor
         ? createPortal(
             <button type="button" onClick={() => setMobileOpen(true)} className="bg-transparent p-0 lg:hidden">
-              <GlassPanel className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-foreground md:h-8 md:min-h-0 md:text-[12px]">
+              <Panel className="inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-foreground md:h-8 md:min-h-0 md:text-[12px]">
                 <span className="h-2 w-2 rounded-full bg-brand" />
                 Live
-              </GlassPanel>
+              </Panel>
             </button>,
             mobileAnchor,
           )
@@ -120,7 +120,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
       <div className={`fixed right-4 bottom-4 z-20 lg:hidden ${mobileOpen ? '' : 'hidden'}`}>
         {mobileOpen && (
           <aside className="w-[min(320px,calc(100vw-2.5rem))]">
-            <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(15,16,20,0.12)]">
+            <Panel className="w-full rounded-[18px] p-3.5">
               <div className="mb-2.5 flex items-center gap-2 text-[12px]">
                 <span className="h-2 w-2 rounded-full bg-brand" />
                 <span className="font-medium text-foreground">Live activity</span>
@@ -141,7 +141,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
                 </button>
               </div>
               {list}
-            </GlassPanel>
+            </Panel>
           </aside>
         )}
       </div>

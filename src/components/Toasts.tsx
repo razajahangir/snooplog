@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useApp } from '../store/app'
-import { GlassPanel } from './GlassPanel'
+import { Panel } from './Panel'
 
 export function Toasts() {
   const toasts = useApp((s) => s.toasts)
@@ -15,9 +15,9 @@ export function Toasts() {
             exit={{ opacity: 0, y: 8 }}
             className="pointer-events-auto"
           >
-            <GlassPanel className="rounded-[16px] border border-line px-3.5 py-2.5 text-[13px] text-foreground shadow-[0_8px_24px_rgba(15,16,20,0.1)]">
+            <Panel className="rounded-[16px] px-3.5 py-2.5 text-[13px] text-foreground">
             {t.message}
-            </GlassPanel>
+            </Panel>
           </motion.div>
         ))}
       </AnimatePresence>

@@ -48,7 +48,7 @@
   --bubble: #f2f2f4;
   --code: #f1f1f4;
   --scroll: #c6c7cd;
-  /* See-through layer on glass chrome (used as veil/NN) and the dim behind dialogs. */
+  /* See-through layer on the sidebar and top bar (used as veil/NN) and the dim behind dialogs. */
   --veil: #ffffff;
   --scrim: rgba(15, 16, 20, 0.22);
   /* A board's color: a whisper on the page (wash), fuller on its tile (cover). */
@@ -62,8 +62,6 @@
   --cover-dusk: linear-gradient(135deg, #e6e5fb, #bfbdf0);
   --cover-paper: linear-gradient(135deg, #eeeef1, #d5d6dc);
   --cover-peach: linear-gradient(135deg, #fde6db, #f3bfa6);
-  --glass-tint: color-mix(in srgb, white 24%, transparent);
-  --glass-modal-tint: color-mix(in srgb, white 92%, transparent);
   --lane-backlog: #8b8e98;
   --lane-todo: #4a7fe0;
   --lane-in_progress: #d9902f;
@@ -117,8 +115,6 @@ html[data-mode='dark'] {
   --cover-dusk: linear-gradient(135deg, #2b2a4d, #17172a);
   --cover-paper: linear-gradient(135deg, #2b2d33, #191a1e);
   --cover-peach: linear-gradient(135deg, #43281d, #221712);
-  --glass-tint: color-mix(in srgb, #17181c 78%, transparent);
-  --glass-modal-tint: color-mix(in srgb, #17181c 92%, transparent);
   --lane-backlog: #858893;
   --lane-todo: #6c9bf0;
   --lane-in_progress: #e3a44f;
@@ -202,97 +198,24 @@ html[data-mode='dark'][data-board-photo='light'] .app-chrome {
   border-color: color-mix(in srgb, var(--line) 80%, transparent);
 }
 
-.modal-glass-frame {
-  box-shadow:
-    0 24px 64px rgba(15, 16, 20, 0.16),
-    0 2px 10px rgba(15, 16, 20, 0.06);
-}
-
-.modal-glass {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  --foreground: #17181b;
-  --muted: #4b4e55;
-  --subtle: #646771;
-  --line: rgba(15, 16, 20, 0.12);
-  --hover: rgba(15, 16, 20, 0.065);
-  --bubble: rgba(15, 16, 20, 0.05);
-  --code: rgba(15, 16, 20, 0.06);
-  --surface: rgba(255, 255, 255, 0.82);
-}
-
-.modal-glass .field {
-  background-color: rgba(255, 255, 255, 0.84);
-  border-color: rgba(15, 16, 20, 0.14);
-  box-shadow:
-    0 1px 2px rgba(15, 16, 20, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-.modal-glass .field:hover {
-  background-color: rgba(255, 255, 255, 0.94);
-  border-color: rgba(15, 16, 20, 0.24);
-}
-
-.modal-glass .field:focus,
-.modal-glass .field:focus-visible {
-  background-color: #ffffff;
-  border-color: #17181b;
-  box-shadow:
-    0 0 0 1px #17181b,
-    0 2px 8px rgba(15, 16, 20, 0.06);
-}
-
-html[data-mode='dark'] .modal-glass {
-  border-color: rgba(255, 255, 255, 0.08);
-  --foreground: #f2f3f5;
-  --muted: #b4b7c0;
-  --subtle: #9396a1;
-  --line: rgba(255, 255, 255, 0.1);
-  --hover: rgba(255, 255, 255, 0.08);
-  --bubble: rgba(255, 255, 255, 0.07);
-  --code: rgba(255, 255, 255, 0.1);
-  --surface: #202126;
-}
-
-html[data-mode='dark'] .modal-glass .field {
-  background-color: #101114;
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: none;
-}
-
-html[data-mode='dark'] .modal-glass .field:hover {
-  border-color: rgba(255, 255, 255, 0.32);
-}
-
-html[data-mode='dark'] .modal-glass .field:focus,
-html[data-mode='dark'] .modal-glass .field:focus-visible {
-  border-color: var(--foreground);
-  box-shadow: 0 0 0 1px var(--foreground);
-}
-
-.drawer-glass {
-  background: color-mix(in srgb, var(--surface) 97%, transparent);
-  backdrop-filter: blur(20px) saturate(1.1);
-  -webkit-backdrop-filter: blur(20px) saturate(1.1);
-  border: 1px solid color-mix(in srgb, white 55%, var(--line));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 18px 50px color-mix(in srgb, var(--foreground) 14%, transparent);
-}
-
-html[data-mode='dark'] .drawer-glass {
-  border-color: var(--line);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .drawer-glass {
+/* In @layer components so a class on the element can still change one part of it. */
+@layer components {
+  .panel {
     background: var(--surface);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border-color: var(--line);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 12px 32px rgba(15, 16, 20, 0.1),
+      0 2px 6px rgba(15, 16, 20, 0.04);
+  }
+
+  .panel-modal {
+    box-shadow:
+      0 24px 64px rgba(15, 16, 20, 0.16),
+      0 2px 10px rgba(15, 16, 20, 0.06);
+  }
+
+  html[data-mode='dark'] .panel {
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -549,4 +472,36 @@ pre {
   margin: 0;
   height: 100%;
   border-radius: 0;
+}
+
+/* Start-up loader. It waits a moment, so a fast start shows no flash. */
+.paw-loader {
+  animation: loader-in 0.3s 0.2s ease-out backwards;
+}
+.paw-print {
+  opacity: 0.12;
+  animation: paw-step 1.6s ease-out infinite;
+}
+@keyframes loader-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes paw-step {
+  0% {
+    opacity: 0.12;
+  }
+  12% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0.12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paw-print {
+    opacity: 0.5;
+    animation: none;
+  }
 }
