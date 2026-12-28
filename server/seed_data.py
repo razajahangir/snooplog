@@ -26,7 +26,7 @@ CARDS = [
     ("c7", "SL-7", B1, "backlog", "Plan versioning", "Keep v1/v2/v3 of the markdown plan with a short diff hint.", "m-plan", ["dev"], ["Switcher", "Plan versions switch"], 0, None, None, None, 2, 46),
     ("c8", "SL-8", B1, "todo", "Command palette", "Jump to a board, card, or trail event. Create a card. Switch lane.", "m-ui", ["design", "dev"], ["⌘K", "Keyboard-only use"], 0, None, None, None, 2, 40),
     ("c9", "SL-9", B1, "blocked", "Agent presence beacon", "Pulse mint when connected, grey when idle.", "m-mcp", ["design"], ["Sidebar beacon", "Counts only keys used in the last 5 minutes"], 0, None, None, None, 1, 30),
-    ("c10", "SL-10", B1, "backlog", "Report export", "Download the project report as markdown.", "m-report", ["dev"], ["Includes decisions and why", "Includes progress by module"], 0, None, None, None, 3, 28),
+    ("c10", "SL-10", B1, "backlog", "Report export", "Download the project report as markdown.", "m-report", ["dev"], ["Includes decisions and why", "Includes lane distribution"], 0, None, None, None, 3, 28),
     ("c11", "SL-11", B1, "todo", "Rule-set file download", "A short markdown file agents can drop into their project.", "m-mcp", ["dev"], ["Download from Connect agent", "Mentions trail + blockers"], 0, None, None, None, 3, 22),
     ("c12", "SL-12", B1, "backlog", "Theme registry", "Adding a theme is adding one object. Semantic tokens only.", "m-ui", ["design"], ["No hex in components", "No flash on load"], 0, None, None, None, 4, 18),
     ("c13", "SL-13", B1, "done", "Status tabs with pagination", "One tab per status, eight cards per page.", "m-ui", ["design"], ["Tab badges show counts", "Page survives a refresh"], 2, None, None, "feat/sl-13-status-tabs", 0, 12),
