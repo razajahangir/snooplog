@@ -6,12 +6,13 @@ import { Switch } from '../../components/Switch'
 import { VersionChip } from '../../components/VersionChip'
 import { orphanedCards } from '../../lib/planSections'
 import { prettyKey } from '../../lib/format'
-import { relativeTime } from '../../lib/time'
-import { buildVersionViews, sameStack, stackOrigins, versionColor } from '../../lib/versions'
+import { buildVersionViews, sameStack, stackOrigins } from '../../lib/versions'
 import { useApp } from '../../store/app'
 import type { StackItem } from '../../types'
 import { LazyEditor } from './LazyEditor'
 import { PlanDoc } from './PlanDoc'
+import { PlanEditFooter } from './PlanEditFooter'
+import { PlanVersions } from './PlanVersions'
 import { StackPicker } from './StackPicker'
 import { StackView } from './StackView'
 
@@ -46,6 +47,7 @@ export function PlanPage() {
   const [hintState, setHint] = useState<string | null>(null)
   const [stackState, setStack] = useState<StackItem[] | null>(null)
   const [editSession, setEditSession] = useState(0)
+  const [planPane, setPlanPane] = useState<'plan' | 'versions'>('plan')
 
   const first = !latest
   const isEditing = editing || first
@@ -89,113 +91,6 @@ export function PlanPage() {
     toast(`Saved plan v${v}`)
   }
 
-  const rail = (
-    <aside
-      className={`order-first min-w-0 lg:sticky lg:top-0 lg:order-last lg:self-start ${isEditing ? 'pointer-events-none opacity-60' : ''}`}
-      aria-label="Plan versions"
-    >
-      <div className="rounded-[16px] border border-line bg-surface p-2">
-        <div className="flex items-center justify-between px-2.5 pt-1.5 pb-2">
-          <p className="text-[12px] font-semibold text-foreground">Versions</p>
-          {spotlight !== null && (
-            <button
-              type="button"
-              onClick={() => setSpotlight(null)}
-              className="inline-flex min-h-11 items-center text-[13px] text-muted hover:text-foreground md:min-h-0 md:text-[12px]"
-            >
-              Show all
-            </button>
-          )}
-        </div>
-        <ul className="flex gap-1.5 overflow-x-auto lg:block lg:space-y-1 lg:overflow-visible">
-          {[...views].reverse().map((v) => {
-            const c = versionColor(v.version)
-            const on = spotlight === v.version
-            const author = actors.find((a) => a.id === v.authorId)
-            const isLatest = v.version === latest?.version
-            return (
-              <li key={v.version} className="shrink-0">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setSpotlight(on ? null : v.version)
-                    if (!on && asOf !== null && asOf < v.version) setAsOf(null)
-                  }}
-                  className={`flex min-h-11 w-[200px] items-start gap-2.5 rounded-[10px] border border-l-[4px] px-2.5 py-2.5 text-left transition-colors lg:w-full md:min-h-0 md:py-2 ${
-                    on ? 'border-foreground bg-hover' : 'border-transparent hover:bg-hover'
-                  }`}
-                  style={{ borderLeftColor: c.bar }}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <VersionChip version={v.version} />
-                      <span className="truncate text-[11px] text-subtle">
-                        {v.version === 1 ? 'Original' : isLatest ? 'Latest' : ''}
-                      </span>
-                      <span className="ml-auto font-mono text-[11px]" style={{ color: c.fg }}>
-                        +{v.added}
-                        {v.removed > 0 && <span className="text-danger"> −{v.removed}</span>}
-                      </span>
-                    </span>
-                    <span className="mt-1 block truncate text-[13px] font-medium text-foreground">{v.hint}</span>
-                    <span className="block truncate text-[11px] text-subtle">
-                      {author?.name} · {relativeTime(v.createdAt)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <p className="hidden px-2.5 pt-2 pb-1.5 text-[11px] leading-snug text-subtle lg:block">
-          Click a version to spotlight only what it added.
-        </p>
-      </div>
-    </aside>
-  )
-
-  const editFooter = (
-    <div className="flex flex-col items-stretch gap-3 rounded-b-[15px] border-t border-line bg-panel px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end sm:px-5">
-      <label className="min-w-0 flex-1 sm:min-w-[220px]">
-        <span className="mb-1.5 block text-[12px] font-medium text-muted">{first ? 'Label' : 'What changed?'}</span>
-        <input
-          value={hint}
-          onChange={(e) => setHint(e.target.value)}
-          maxLength={60}
-          placeholder="e.g. Added billing rules"
-          className="field"
-        />
-      </label>
-      <div className="flex items-center gap-2">
-        {!first && (
-          <button
-            type="button"
-            onClick={close}
-            className="h-11 flex-1 rounded-full border border-line bg-surface px-4 text-[13px] text-muted hover:bg-hover sm:flex-none md:h-9"
-          >
-            Cancel
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={!canSave}
-          onClick={() => void save()}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-fg hover:opacity-90 disabled:opacity-60 sm:flex-none md:h-9"
-        >
-          Save as <VersionChip version={nextVersion} className="bg-surface" />
-        </button>
-      </div>
-      <p className="w-full text-[12px] text-subtle">
-        {!first && !changed
-          ? 'Change the plan or its stack to save a new version.'
-          : !first && !hint.trim()
-            ? 'Say what changed to save.'
-            : 'Ctrl/⌘ + Enter saves.'}
-      </p>
-    </div>
-  )
-
   return (
     <div className="mx-auto max-w-6xl pb-16">
       <h1 className="page-title">Plan</h1>
@@ -216,15 +111,27 @@ export function PlanPage() {
           </ul>
         </div>
       )}
-      {first && (
-        <p className="mt-1 text-[13px] text-muted">
-          Everything starts here. Write the plan once; your agent improves it, and every change is kept as a new
-          version.
-        </p>
+      {!first && (
+        <div className="mt-3 flex gap-1 lg:hidden" role="tablist" aria-label="Plan sections">
+          {(['plan', 'versions'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={planPane === id}
+              onClick={() => setPlanPane(id)}
+              className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] ${
+                planPane === id ? 'bg-brand-soft font-semibold text-foreground' : 'text-muted hover:bg-hover'
+              }`}
+            >
+              {id === 'plan' ? 'Plan' : 'Versions'}
+            </button>
+          ))}
+        </div>
       )}
 
-      <div className={first ? 'mt-4' : 'mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_280px]'}>
-        <div className="min-w-0">
+      <div className={first ? 'mt-4' : 'mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:mt-4 lg:grid-cols-[minmax(0,1fr)_280px]'}>
+        <div className={`min-w-0 ${!first && planPane === 'versions' ? 'hidden lg:block' : ''}`}>
           {!isEditing && (
             <div className="mb-2.5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
               <label className="flex min-w-0 flex-col gap-1.5 text-[13px] text-muted sm:flex-row sm:items-center sm:gap-2">
@@ -264,7 +171,6 @@ export function PlanPage() {
             </p>
           )}
 
-          {/* One card. Reading and editing happen in the same place. */}
           <article className="rounded-[16px] border border-line bg-surface">
             {isEditing ? (
               <ErrorBoundary
@@ -340,10 +246,35 @@ export function PlanPage() {
                 </div>
               </>
             )}
-            {isEditing && editFooter}
+            {isEditing && (
+              <PlanEditFooter
+                first={first}
+                hint={hint}
+                canSave={canSave}
+                changed={changed}
+                nextVersion={nextVersion}
+                onHint={setHint}
+                onCancel={close}
+                onSave={() => void save()}
+              />
+            )}
           </article>
         </div>
-        {!first && rail}
+        {!first && (
+          <div className={planPane === 'plan' ? 'hidden lg:block' : ''}>
+            <PlanVersions
+              views={views}
+              actors={actors}
+              latestVersion={latest?.version}
+              spotlight={spotlight}
+              asOf={asOf}
+              dimmed={isEditing}
+              onSpotlight={setSpotlight}
+              onAsOf={setAsOf}
+              onShowPlan={() => setPlanPane('plan')}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

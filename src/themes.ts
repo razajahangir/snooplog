@@ -54,7 +54,7 @@ export const defaultTheme: Theme = {
     panel: '#f7f3ea',
     surface: '#faf7f0',
     hover: '#ebe5d6',
-    line: '#d2cbb8',
+    line: '#8f8774',
     accent: '#151a17',
     primary: '#151a17',
     'primary-fg': '#faf7f0',
@@ -68,26 +68,18 @@ export const defaultTheme: Theme = {
     scroll: '#b5ae9c',
     'lane-backlog': '#7a70d1',
     'lane-todo': '#3f8fd6',
-    'lane-in_progress': '#d9822b',
+    'lane-in_progress': '#c06e16',
     'lane-blocked': '#c0392b',
     'lane-review': '#a85cc9',
     'lane-done': '#2fa070',
   },
 }
 
-export const themes: Theme[] = [defaultTheme]
-export const THEME_STORAGE_KEY = 'theme'
-export const defaultThemeId = defaultTheme.id
-
-export function getTheme(_id?: string | null): Theme {
-  return defaultTheme
-}
-
 /** Light photos keep their color. Dark ones get a stronger paper veil so ink still clears. */
 const LIGHT_SCRIM =
-  'linear-gradient(180deg, color-mix(in srgb, var(--background) 46%, transparent), color-mix(in srgb, var(--background) 32%, transparent))'
+  'linear-gradient(color-mix(in srgb, var(--background) 42%, transparent), color-mix(in srgb, var(--background) 42%, transparent))'
 const DARK_SCRIM =
-  'linear-gradient(180deg, color-mix(in srgb, var(--background) 68%, transparent), color-mix(in srgb, var(--background) 58%, transparent))'
+  'linear-gradient(color-mix(in srgb, var(--background) 64%, transparent), color-mix(in srgb, var(--background) 64%, transparent))'
 const BOARD_WASH: Record<string, string> = {
   warm: '#efe6d2',
   mint: '#d6eee2',
@@ -95,14 +87,10 @@ const BOARD_WASH: Record<string, string> = {
   paper: '#e9e6db',
   peach: '#f6dcc3',
 }
-const DEFAULT_WASH =
-  'radial-gradient(90% 70% at 12% 38%, #c9b8a0 0%, transparent 62%), radial-gradient(70% 55% at 88% 18%, #f0e1c4 0%, transparent 58%), radial-gradient(80% 50% at 72% 92%, #8fa093 0%, transparent 60%), linear-gradient(165deg, #d9d2c6 0%, #c5cdc8 48%, #b7c0b4 100%)'
 
-/** Warm is the default board color, so it keeps the signature wash. Other picks tint that wash. */
 function washFor(id: string | null | undefined) {
-  const color = id && id !== 'warm' ? BOARD_WASH[id] : undefined
-  if (!color) return DEFAULT_WASH
-  return `radial-gradient(80% 62% at 14% 0%, ${color} 0%, transparent 58%), ${DEFAULT_WASH}`
+  if (id && BOARD_WASH[id]) return BOARD_WASH[id]
+  return defaultTheme.tokens.background
 }
 
 let photoSample = 0
@@ -150,19 +138,21 @@ export function applyTheme(theme: Theme = defaultTheme) {
   )
   root.style.setProperty('--glass-tint', 'color-mix(in srgb, white 24%, transparent)')
   root.style.setProperty('--glass-modal-tint', 'color-mix(in srgb, white 56%, transparent)')
-  if (!root.style.getPropertyValue('--board-image')) {
-    root.style.setProperty('--board-image', DEFAULT_WASH)
+  if (!root.style.getPropertyValue('--board-wash')) {
+    root.style.setProperty('--board-wash', theme.tokens.background)
+    root.style.setProperty('--board-image', 'none')
     root.style.setProperty('--board-scrim', 'none')
   }
 }
 
-/** Always the default look. A chosen wash tints the page. A dark photo firms up the scrim and the chrome. */
+/** Always the default look. A chosen color tints the page. A dark photo firms up the scrim and the chrome. */
 export function applyBoardChrome(theme: Theme, image: string | null, wash?: string | null) {
   applyTheme(defaultTheme)
   const root = document.documentElement
   const show = Boolean(image)
   const sample = ++photoSample
-  root.style.setProperty('--board-image', show ? `url("${image}")` : washFor(wash))
+  root.style.setProperty('--board-wash', washFor(wash))
+  root.style.setProperty('--board-image', show ? `url("${image}")` : 'none')
   delete root.dataset.boardPhoto
   if (!show || !image) {
     root.style.setProperty('--board-scrim', 'none')

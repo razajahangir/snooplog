@@ -8,7 +8,7 @@ export const LABEL_COLORS: Record<LabelColor, { bg: string; fg: string; dot: str
   blue: { bg: '#dce9f7', fg: '#1d4e80', dot: '#3f8fd6' },
   purple: { bg: '#ede2f5', fg: '#5b2a78', dot: '#a85cc9' },
   green: { bg: '#dff2e8', fg: '#0f5c40', dot: '#2fa070' },
-  orange: { bg: '#fbe6d0', fg: '#7a3f08', dot: '#d9822b' },
+  orange: { bg: '#fbe6d0', fg: '#7a3f08', dot: '#c06e16' },
   red: { bg: '#fae3e0', fg: '#8a241d', dot: '#c0392b' },
   pink: { bg: '#f9e0ec', fg: '#8a2459', dot: '#d0568f' },
   gray: { bg: '#e6e4dc', fg: '#3f4642', dot: '#7b817c' },
@@ -160,7 +160,6 @@ export type Board = {
   themeId: string
   /** Background image behind glass chrome. Null when unset. */
   backgroundImage: string | null
-  allowBacklogToTodo: boolean
   /** When true, agents apply plan and comment pings. When false, they ask first. */
   agentAutoPull: boolean
   gitRemote: string | null

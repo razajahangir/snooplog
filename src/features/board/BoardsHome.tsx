@@ -1,7 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { brand } from '../../brand'
 import { EmptyState } from '../../components/EmptyState'
 import { Modal } from '../../components/Modal'
 import { BOARD_BACKGROUNDS, LANES, type BoardBackground } from '../../types'
@@ -32,10 +31,7 @@ export function BoardsHome() {
     <div className="mx-auto max-w-5xl pb-16">
       {(!ready || boards.length > 0) && (
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="page-title">Boards</h1>
-            <p className="mt-1 text-[13px] text-muted">Pick a scent trail. {brand.tagline}</p>
-          </div>
+          <h1 className="page-title">Boards</h1>
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -56,7 +52,7 @@ export function BoardsHome() {
       ) : boards.length === 0 ? (
         <EmptyState
           title="Nothing to sniff yet"
-          body="Start a board and agents can pick up cards through MCP."
+          body="Start a board so agents can pick up cards."
           action={
             <button
               type="button"
@@ -94,7 +90,9 @@ export function BoardsHome() {
                 <div className="p-4">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="min-w-0 truncate font-serif text-[18px] leading-tight font-medium text-foreground">{b.name}</p>
-                    <span className="font-mono text-[11px] text-subtle">{bc.length} cards</span>
+                    <span className="font-mono text-[11px] text-subtle">
+                      {bc.length} {bc.length === 1 ? 'card' : 'cards'}
+                    </span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {LANES.map((l) => (
@@ -194,7 +192,7 @@ export function BoardsHome() {
             />
           </div>
           <div>
-            <span className="mb-2 block text-[12px] font-medium text-muted">Background wash</span>
+            <span className="mb-2 block text-[12px] font-medium text-muted">Color</span>
             <div className="flex gap-2.5">
               {BOARD_BACKGROUNDS.map((id) => (
                 <button

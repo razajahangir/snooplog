@@ -2,6 +2,7 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
+import { prettyKey } from '../lib/format'
 import { LANES } from '../types'
 import { useApp } from '../store/app'
 import { GlassPanel } from './GlassPanel'
@@ -30,7 +31,7 @@ export function CommandPalette() {
       if (!query || `${c.key} ${c.title}`.toLowerCase().includes(query))
         list.push({
           id: `c-${c.id}`,
-          label: `Card · ${c.key} ${c.title}`,
+          label: `Card · ${prettyKey(c.key)} ${c.title}`,
           run: () => nav(`/b/${c.boardId}?card=${c.id}`),
         })
     })
@@ -54,9 +55,8 @@ export function CommandPalette() {
           },
         })
     }
-    const held = cards.some((c) => c.id === focused && c.claimedBy)
     LANES.forEach((lane, idx) => {
-      if (!held && focused && (!query || lane.name.toLowerCase().includes(query) || String(idx + 1) === query))
+      if (focused && (!query || lane.name.toLowerCase().includes(query) || String(idx + 1) === query))
         list.unshift({
           id: `lane-${lane.id}`,
           label: `Move focused card to ${lane.name}`,
@@ -114,8 +114,8 @@ export function CommandPalette() {
               setQ(e.target.value)
               setI(0)
             }}
-            placeholder="Jump to a board, card, or trail event"
-            className="w-full bg-transparent py-3 text-[16px] outline-none focus-visible:outline-none md:text-[15px]"
+            placeholder="Jump to a board, card, or event"
+            className="min-w-0 flex-1 bg-transparent py-3 text-[16px] outline-none focus-visible:outline-none md:text-[15px]"
             onKeyDown={(e) => {
               if (e.key === 'Escape') setOpen(false)
               if (e.key === 'ArrowDown') {

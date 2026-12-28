@@ -30,7 +30,7 @@ export function BoardPage() {
       <div className="grid h-full min-h-[320px] place-items-center px-4">
         <EmptyState
           title="Nothing to sniff yet"
-          body="Add your first card, or ask your agent to create cards from the plan."
+          body="Add a card, or ask your agent to create cards from the plan."
           action={
             <div className="mt-1 flex flex-wrap justify-center gap-2">
               <button
@@ -57,7 +57,6 @@ export function BoardPage() {
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <ListView
-        boardId={boardId}
         cards={cards}
         onOpen={(id) => {
           const next = new URLSearchParams(params)

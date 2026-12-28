@@ -1,7 +1,25 @@
-"""Reads every setting from environment variables. Nothing secret lives in the code."""
+"""Reads every setting from `.env` and the environment. Nothing secret lives in the code."""
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+def _load_dotenv(path: Path = _ENV_FILE) -> None:
+    """Fill missing environment variables from `.env`. Already-set values win, so tests stay isolated."""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        os.environ[key] = value.strip().strip("'").strip('"')
 
 
 @dataclass(frozen=True)
@@ -20,7 +38,8 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    """Build Settings from the environment. Fails early if the secret key is missing."""
+    """Build Settings from `.env` and the environment. Fails early if the secret key is missing."""
+    _load_dotenv()
     secret_key = os.environ.get("SECRET_KEY", "")
     if not secret_key:
         raise RuntimeError("SECRET_KEY is not set. See .env.example.")
@@ -34,6 +53,8 @@ def load_settings() -> Settings:
         frontend_url=os.environ.get("FRONTEND_URL", "http://localhost:5173"),
         cookie_secure=os.environ.get("COOKIE_SECURE", "true").lower() != "false",
         session_days=int(os.environ.get("SESSION_DAYS", "30")),
-        allowed_hosts=tuple(h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()),
+        allowed_hosts=tuple(
+            host.strip() for host in os.environ.get("ALLOWED_HOSTS", "").split(",") if host.strip()
+        ),
         dev_login=os.environ.get("DEV_LOGIN", "false").lower() == "true",
     )

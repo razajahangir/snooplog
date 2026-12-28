@@ -40,12 +40,12 @@ def check_safe_text(value: str, label: str = "Input") -> str:
 
 def require_safe_text(value: str, label: str = "Input") -> None:
     """Service-layer: raise AppError 400 on unsafe text."""
-    from app.models import AppError
+    from app.errors import UnsafeInput
 
     try:
         check_safe_text(value, label)
     except ValueError as error:
-        raise AppError("unsafe_input", str(error), 400) from error
+        raise UnsafeInput(str(error)) from error
 
 
 def check_safe_depth(value: Any, *, max_depth: int = MAX_INPUT_DEPTH, label: str = "Input") -> Any:
@@ -56,12 +56,12 @@ def check_safe_depth(value: Any, *, max_depth: int = MAX_INPUT_DEPTH, label: str
 
 def require_safe_payload(value: Any, *, max_depth: int = MAX_INPUT_DEPTH, label: str = "Input") -> None:
     """Service-layer: depth cap plus safe-text on every nested string. Raises AppError 400."""
-    from app.models import AppError
+    from app.errors import UnsafeInput
 
     try:
         _walk(value, depth=0, max_depth=max_depth, label=label, check_strings=True)
     except ValueError as error:
-        raise AppError("unsafe_input", str(error), 400) from error
+        raise UnsafeInput(str(error)) from error
 
 
 def _walk(value: Any, *, depth: int, max_depth: int, label: str, check_strings: bool) -> None:

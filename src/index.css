@@ -34,7 +34,7 @@
   --panel: color-mix(in srgb, #f7f3ea 42%, transparent);
   --surface: #faf7f0;
   --hover: #ebe5d6;
-  --line: #d2cbb8;
+  --line: #8f8774;
   --accent: #151a17;
   --primary: #151a17;
   --primary-fg: #faf7f0;
@@ -50,22 +50,10 @@
   --glass-modal-tint: color-mix(in srgb, white 56%, transparent);
   --lane-backlog: #7a70d1;
   --lane-todo: #3f8fd6;
-  --lane-in_progress: #d9822b;
+  --lane-in_progress: #c06e16;
   --lane-blocked: #c0392b;
   --lane-review: #a85cc9;
   --lane-done: #2fa070;
-}
-
-html,
-body,
-#root {
-  min-height: 100%;
-  overflow-x: clip;
-}
-
-/* The mark ignores theme color. Only light and dark intensity swap it. */
-html[data-mode='light'] {
-  color-scheme: light;
   --mark-tile-0: #363a38;
   --mark-tile-1: #151a17;
   --mark-fur-0: #faf8f3;
@@ -78,31 +66,18 @@ html[data-mode='light'] {
   --mark-blush: 0.45;
   --mark-snout: 0.08;
 }
-html[data-mode='dark'] {
-  color-scheme: dark;
-  --mark-tile-0: #ffffff;
-  --mark-tile-1: #f3efe6;
-  --mark-fur-0: #2c3530;
-  --mark-fur-1: #151a17;
-  --mark-ink: #faf8f3;
-  --mark-shine: #ffffff;
-  --mark-accent: #127a55;
-  --mark-rim: #151a17;
-  --mark-ear: 0.55;
-  --mark-blush: 0.4;
-  --mark-snout: 0.16;
-}
-html[data-mode='light'] .wordmark {
-  color: #151a17;
-}
-html[data-mode='dark'] .wordmark {
-  color: #faf8f3;
+
+html,
+body,
+#root {
+  min-height: 100%;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   color: var(--foreground);
-  background-color: var(--background);
+  background-color: var(--board-wash, var(--background));
   background-image: var(--board-scrim, none), var(--board-image, none);
   background-repeat: no-repeat;
   background-position: center;
@@ -153,12 +128,7 @@ body {
   }
 }
 
-.glass {
-  background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-}
-
-/* Glass chrome stays see-through on the wash. A dark board photo makes it solid. */
+/* Glass chrome stays see-through on the paper. A dark board photo makes it solid. */
 html[data-board-photo='dark'] .app-chrome {
   background-color: color-mix(in srgb, var(--surface) 92%, transparent);
   border-color: color-mix(in srgb, var(--line) 80%, transparent);
@@ -217,7 +187,6 @@ html[data-board-photo='dark'] .app-chrome {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass,
   .drawer-glass {
     background: var(--surface);
     backdrop-filter: none;
@@ -263,6 +232,15 @@ textarea.field {
   height: auto;
   padding: 9px 12px;
   line-height: 1.5;
+  resize: none;
+}
+.field:disabled {
+  cursor: not-allowed;
+  background-color: var(--bubble);
+  color: var(--muted);
+}
+select.field:disabled[style] {
+  color: var(--foreground);
 }
 select.field {
   appearance: none;
@@ -357,14 +335,6 @@ select.field {
   color: var(--foreground);
 }
 
-.shadow-card {
-  box-shadow: none;
-}
-
-.shadow-lift {
-  box-shadow: 0 4px 16px rgba(21, 26, 23, 0.16);
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scroll) transparent;
@@ -446,3 +416,33 @@ pre {
 .live-md .cm-lp-quote { border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
 .live-md .cm-editor .cm-lp-fence { font-family: var(--font-mono) !important; font-size: 12.5px; background: var(--code); color: var(--foreground); }
 .live-md .cm-lp-rule { display: block; border-top: 1px solid var(--line); margin: 10px 0; }
+
+/* Settings rule set: keep the editor inside the tab panel so the page height stays put. */
+.rule-set-editor,
+.rule-set-editor .live-md {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+.rule-set-editor .live-md > :last-child {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rule-set-editor .live-md .cm-editor {
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+}
+.rule-set-editor .live-md .cm-scroller {
+  min-height: 0;
+  overflow: auto;
+}
+.rule-set-editor .skel {
+  margin: 0;
+  height: 100%;
+  border-radius: 0;
+}

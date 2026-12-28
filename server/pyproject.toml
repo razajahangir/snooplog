@@ -12,6 +12,7 @@ dependencies = [
     "itsdangerous",
     "mcp<2",  # 1.x keeps FastMCP; 2.x renamed it
     "httpx",
+    "httpx2>=2.18.2",
 ]
 
 [dependency-groups]
@@ -20,6 +21,7 @@ dev = ["pytest", "ruff", "mypy"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 120
@@ -30,6 +32,9 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "seed.py" = ["E501"]  # the demo data is a table; one row per line reads best
+"seed_data.py" = ["E501"]
+"app/rule_sets/default_rule_set.py" = ["E501"]  # canned markdown; wrapping would change the stored text
+"app/rule_sets/previous_rule_sets.py" = ["E501"]  # earlier canned markdown, kept for exact replacement
 
 [tool.mypy]
 strict = true

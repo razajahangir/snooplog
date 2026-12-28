@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react'
 import type { LiveEditorProps } from './LiveEditor'
 
 /**
- * Loads the editor (CodeMirror is large) only when someone edits a plan.
+ * Loads the editor (CodeMirror is large) only when someone edits markdown.
  * If the chunk fails to load, the error is thrown to the nearest ErrorBoundary instead of leaving a blank screen.
  */
 export function LazyEditor(props: LiveEditorProps) {

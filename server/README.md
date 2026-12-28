@@ -1,7 +1,7 @@
 # Snooplog server
 
 One FastAPI app: a REST API under `/api`, an MCP server at `/mcp`, and live board updates over SSE.
-Business rules live in `app/services/` and are shared by REST and MCP. Data is in SQLite or Turso (libsql).
+Business rules live in feature folders (`app/cards/`, `app/boards/`, …) and are shared by REST and MCP. Data is in SQLite or Turso (libsql).
 
 ## Run
 
@@ -21,6 +21,17 @@ Migrations in `migrations/` are applied on startup. Docker: `docker build -t sno
 uv run pytest
 uv run ruff check . && uv run mypy app tests seed.py
 ```
+
+GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, and semgrep on every push and pull request. A Render deploy runs only when a tag is pushed and every check has passed. Render Auto-Deploy stays off.
+
+## Deploy
+
+1. Create or sync the `snooplog-server` web service from [`render.yaml`](../render.yaml). Keep Auto-Deploy off. Render builds only the `server/` directory (`rootDir: server`).
+2. Set production env vars on the service: `SECRET_KEY`, Turso `DATABASE_URL` and `DATABASE_AUTH_TOKEN`, `FRONTEND_URL`, `ALLOWED_HOSTS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECURE=true`.
+3. Copy the service Deploy Hook URL into the GitHub Actions secret `RENDER_DEPLOY_HOOK_URL`.
+4. Push a tag. After the checks pass, the workflow asks Render to deploy that commit.
+
+The first boot fails until `SECRET_KEY` is set.
 
 ## Connect an agent
 

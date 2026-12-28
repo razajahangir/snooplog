@@ -11,11 +11,7 @@ MAX_BODY_BYTES = 6_000_000
 
 def require_max_chars(value: str, max_chars: int, label: str) -> None:
     """Raise 400 before any DB write when a text field exceeds its shared cap."""
-    from app.models import AppError
+    from app.errors import TooLong
 
     if len(value) > max_chars:
-        raise AppError(
-            "too_long",
-            f"{label} must be at most {max_chars} characters.",
-            400,
-        )
+        raise TooLong(label, max_chars)

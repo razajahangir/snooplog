@@ -7,8 +7,9 @@ Subscribers hear about it only after the commit, so a rolled-back change is neve
 import asyncio
 from typing import Any
 
+from app.boards.models import TrailEvent
 from app.db import Tx, new_id, now
-from app.models import TrailEvent
+from app.errors import TooManyStreams
 
 # board id -> one (event loop, queue) per open SSE connection. Single process only.
 _subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[TrailEvent]]]] = {}
@@ -51,15 +52,9 @@ def publish(event: TrailEvent) -> None:
 
 def subscribe(board_id: str) -> asyncio.Queue[TrailEvent]:
     """Start listening to a board. Call `unsubscribe` with the same queue when the client leaves."""
-    from app.models import AppError
-
     open_count = len(_subscribers.get(board_id, []))
     if open_count >= MAX_STREAMS_PER_BOARD:
-        raise AppError(
-            "too_many_streams",
-            f"At most {MAX_STREAMS_PER_BOARD} live streams are allowed per board.",
-            429,
-        )
+        raise TooManyStreams(MAX_STREAMS_PER_BOARD)
     queue: asyncio.Queue[TrailEvent] = asyncio.Queue()
     _subscribers.setdefault(board_id, []).append((asyncio.get_running_loop(), queue))
     return queue
@@ -67,4 +62,4 @@ def subscribe(board_id: str) -> asyncio.Queue[TrailEvent]:
 
 def unsubscribe(board_id: str, queue: asyncio.Queue[TrailEvent]) -> None:
     """Stop listening."""
-    _subscribers[board_id] = [(loop, q) for loop, q in _subscribers.get(board_id, []) if q is not queue]
+    _subscribers[board_id] = [(loop, item) for loop, item in _subscribers.get(board_id, []) if item is not queue]

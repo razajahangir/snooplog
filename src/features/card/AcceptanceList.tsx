@@ -1,8 +1,43 @@
 import { ArrowDown, ArrowUp, Check, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AcceptanceItem } from '../../types'
 
 const renumber = (items: AcceptanceItem[]) => items.map((x, order) => ({ ...x, order }))
+
+function CriterionField({
+  value,
+  done,
+  label,
+  onChange,
+  onBlur,
+}: {
+  value: string
+  done: boolean
+  label: string
+  onChange: (value: string) => void
+  onBlur: (value: string) => void
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = '0px'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={(e) => onBlur(e.target.value)}
+      aria-label={label}
+      className={`min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2 text-[13px] leading-snug outline-none md:min-h-0 md:py-0 ${
+        done ? 'text-subtle line-through' : 'text-foreground'
+      }`}
+    />
+  )
+}
 
 /** Acceptance criteria as a checklist: tick, edit, reorder, remove, add. */
 export function AcceptanceList({
@@ -38,25 +73,29 @@ export function AcceptanceList({
       <div className="rows">
         {sorted.length === 0 && <div className="row text-subtle">No criteria yet.</div>}
         {sorted.map((item, idx) => (
-          <div key={item.id} className="row !flex-wrap">
+          <div key={item.id} className="row !items-start !flex-wrap">
             <button
               type="button"
               role="checkbox"
               aria-checked={item.done}
               aria-label={`${item.done ? 'Untick' : 'Tick'} criterion ${idx + 1}`}
               onClick={() => update(item.id, { done: !item.done })}
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-[8px] border md:h-[18px] md:w-[18px] md:rounded-[5px] ${
-                item.done ? 'border-brand bg-brand text-primary-fg' : 'border-subtle bg-surface'
-              }`}
+              className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center md:mt-1 md:h-[18px] md:w-[18px]"
             >
-              {item.done && <Check className="h-3 w-3" />}
+              <span
+                className={`grid h-[18px] w-[18px] place-items-center rounded-[5px] border ${
+                  item.done ? 'border-brand bg-brand text-primary-fg' : 'border-subtle bg-surface'
+                }`}
+              >
+                {item.done && <Check className="h-3 w-3" />}
+              </span>
             </button>
-            <input
+            <CriterionField
               value={item.text}
-              onChange={(e) => update(item.id, { text: e.target.value })}
-              onBlur={(e) => !e.target.value.trim() && onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
-              aria-label={`Criterion ${idx + 1}`}
-              className={`min-w-[8rem] flex-1 bg-transparent text-[13px] outline-none ${item.done ? 'text-subtle line-through' : 'text-foreground'}`}
+              done={item.done}
+              label={`Criterion ${idx + 1}`}
+              onChange={(next) => update(item.id, { text: next })}
+              onBlur={(next) => !next.trim() && onChange(renumber(sorted.filter((i) => i.id !== item.id)))}
             />
             <div className="ml-auto flex shrink-0">
               <button

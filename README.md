@@ -7,21 +7,32 @@
 <p align="center"><b>Every decision, sniffed out.</b><br/>
 A shared task board where you and your AI coding agents work from the same plan.</p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" />
+  <img src="https://img.shields.io/badge/node-20+-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 20+" />
+  <img src="https://img.shields.io/badge/react-19-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/typescript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/fastapi-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/MCP-supported-111111?style=flat-square" alt="MCP supported" />
+</p>
+
 ---
 
 ## What it does
 
-Snooplog is a card board (To do, In progress, Review, Done) that **AI coding agents can use directly** through [MCP](https://modelcontextprotocol.io). Agents like Claude Code and Cursor read the plan, pick up cards, report progress and ask you questions. You watch it all happen live and stay in control.
+Snooplog is a card board (Backlog, To do, In progress, Blocked, Review, Done) that **AI coding agents can use directly** through [MCP](https://modelcontextprotocol.io). Agents like Claude Code and Cursor read the plan, pick up cards, report progress and ask you questions. You watch it all happen live and stay in control.
 
 ### Example
 
 You tell your agent: *"Plan a login page and start building it."*
 
-1. The agent saves a **plan** and creates cards: "Design form", "Add validation", "Connect to API".
-2. It **claims** the first card and moves it to *In progress*. Your board updates live.
+1. The agent saves a **plan** and creates cards in *Backlog*: "Design form", "Add validation", "Connect to API". You move the ones you want to *To do*.
+2. It moves the first card to *In progress* and **claims** it. Your board updates live.
 3. It hits a choice, so it comments: *"Email or username login?"* and flags the card as a **blocker**.
 4. You reply on the card. The agent reads your answer and carries on.
-5. It moves the card to *Done* and picks the next one that is ready.
+5. It moves the card to *Review* and picks the next one that is ready. You check the work and mark it *Done*. Agents cannot.
 
 Every move, comment and decision is saved in a **Trail**, so you can always see what the agent did and why.
 
@@ -58,10 +69,10 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 
 | Tool | What the agent uses it for |
 | --- | --- |
-| `get_rule_set` | Read this board's rules (override or live default) and where to copy them. Re-call when a reply includes `changes.rule_set`. |
-| `get_plan`, `save_plan`, `get_plan_changes` | Read, save and compare versions of the plan |
-| `create_cards`, `list_cards`, `get_card` | Add cards, list them, read one with its dependencies |
-| `claim_card`, `set_status`, `update_card` | Take an In progress card and move it along the board |
+| `get_rule_set` | Read this board's rules and where to copy them. Re-call when a reply includes `changes.rule_set`. |
+| `get_plan`, `save_plan`, `get_plan_changes`, `add_stack` | Read, save and compare versions of the plan, or add one technology to its stack |
+| `create_cards`, `list_cards`, `get_card`, `get_card_events` | Add cards, list them, read one with its dependencies or its history |
+| `claim_card`, `release_card`, `set_status`, `update_card`, `tick_acceptance` | Take an In progress card, tick off its checks and send it to Review |
 | `delete_card` | Remove a Backlog or To do card |
 | `add_comment`, `get_recent_comments` | Ask questions, post decisions, read your replies |
 
@@ -82,7 +93,6 @@ The boot script in `index.html` paints `paper-mint` before React loads so the fi
 ## Docs
 
 - [`docs/data-contract.md`](docs/data-contract.md): every entity the UI uses, relations, derived values, rules for the backend (start here for the ERD).
-- [`docs/schema-changes.md`](docs/schema-changes.md): modules, dependencies and links.
 
 ## License
 

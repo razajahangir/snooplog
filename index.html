@@ -21,7 +21,7 @@
           panel: 'color-mix(in srgb, #f7f3ea 42%, transparent)',
           surface: '#faf7f0',
           hover: '#ebe5d6',
-          line: '#d2cbb8',
+          line: '#8f8774',
           accent: '#151a17',
           primary: '#151a17',
           'primary-fg': '#faf7f0',
@@ -35,14 +35,13 @@
           scroll: '#b5ae9c',
           'lane-backlog': '#7a70d1',
           'lane-todo': '#3f8fd6',
-          'lane-in_progress': '#d9822b',
+          'lane-in_progress': '#c06e16',
           'lane-blocked': '#c0392b',
           'lane-review': '#a85cc9',
           'lane-done': '#2fa070',
         }
-        var id = localStorage.getItem('theme') || 'paper-mint'
         var r = document.documentElement
-        r.setAttribute('data-theme', id)
+        r.setAttribute('data-theme', 'paper-mint')
         r.setAttribute('data-mode', 'light')
         for (var k in t) r.style.setProperty('--' + k, t[k])
       })()

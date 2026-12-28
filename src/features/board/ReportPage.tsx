@@ -8,7 +8,6 @@ import { useApp } from '../../store/app'
 
 export function ReportPage() {
   const { boardId = '' } = useParams()
-  const board = useApp((s) => s.boards.find((b) => b.id === boardId))
   const cards = useApp((s) => s.cards).filter((c) => c.boardId === boardId)
   const comments = useApp((s) => s.comments)
   const allModules = useApp((s) => s.modules)
@@ -26,29 +25,24 @@ export function ReportPage() {
   ).length
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-16">
-      <div>
-        <h1 className="page-title">Project report</h1>
-        <p className="mt-1 text-[13px] text-muted">
-          Progress, modules, and recorded decisions for {board?.name ?? 'this board'}.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-4 pb-16">
+      <h1 className="page-title">Project report</h1>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-[16px] border border-line bg-surface p-4">
-          <p className="stat text-[28px]">
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-[16px] border border-line bg-surface p-3 md:p-4">
+          <p className="stat text-[22px] md:text-[28px]">
             {done.length}
-            <span className="text-[16px] text-subtle">/{cards.length}</span>
+            <span className="text-[14px] text-subtle md:text-[16px]">/{cards.length}</span>
           </p>
-          <p className="mt-0.5 text-[12px] text-muted">Completed cards</p>
+          <p className="mt-0.5 text-[11px] text-muted md:text-[12px]">Completed cards</p>
         </div>
-        <div className="rounded-[16px] border border-line bg-surface p-4">
-          <p className="stat text-[28px]">{decisions.length}</p>
-          <p className="mt-0.5 text-[12px] text-muted">Decisions logged</p>
+        <div className="rounded-[16px] border border-line bg-surface p-3 md:p-4">
+          <p className="stat text-[22px] md:text-[28px]">{decisions.length}</p>
+          <p className="mt-0.5 text-[11px] text-muted md:text-[12px]">Decisions logged</p>
         </div>
-        <div className="rounded-[16px] border border-line bg-surface p-4">
-          <p className="stat text-[28px]">{openBlockers}</p>
-          <p className="mt-0.5 text-[12px] text-muted">Open blocker{openBlockers === 1 ? '' : 's'}</p>
+        <div className="rounded-[16px] border border-line bg-surface p-3 md:p-4">
+          <p className="stat text-[22px] md:text-[28px]">{openBlockers}</p>
+          <p className="mt-0.5 text-[11px] text-muted md:text-[12px]">Open blocker{openBlockers === 1 ? '' : 's'}</p>
         </div>
       </div>
 

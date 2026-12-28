@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.models import AppError
+from app.errors import InvalidBackground, TooLong
 
 # Frontend interpolates into CSS url("..."); only allow safe data-URLs of common image types.
 _DATA_IMAGE = re.compile(
@@ -22,17 +22,9 @@ def validate_background_image(value: str | None) -> str | None:
     if not text:
         return None
     if '"' in text or "'" in text or "\x00" in text or "\n" in text or "\r" in text:
-        raise AppError("invalid_background", "Background image must be a plain data:image URL.", 400)
+        raise InvalidBackground("Background image must be a plain data:image URL.")
     if len(text) > MAX_BACKGROUND_IMAGE_CHARS:
-        raise AppError(
-            "too_long",
-            f"Background image must be at most {MAX_BACKGROUND_IMAGE_CHARS} characters.",
-            400,
-        )
+        raise TooLong("Background image", MAX_BACKGROUND_IMAGE_CHARS)
     if not _DATA_IMAGE.fullmatch(text):
-        raise AppError(
-            "invalid_background",
-            "Background image must be a data:image/(png|jpeg|webp|gif);base64,... URL.",
-            400,
-        )
+        raise InvalidBackground("Background image must be a data:image/(png|jpeg|webp|gif);base64,... URL.")
     return text

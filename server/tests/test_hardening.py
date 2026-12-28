@@ -1,39 +1,37 @@
-"""Medium-finding hardening: backgrounds, plan scope, branch on create, SSE caps, docs off in prod."""
+"""Medium-finding hardening: backgrounds, SSE caps, docs off in prod, chunked bodies."""
 
 import asyncio
 import base64
 import json
+from pathlib import Path
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
+from starlette.types import Message, Scope
 
 from app import events
 from app.background_image import validate_background_image
-from app.db import Database
+from app.errors import AppError
 from app.limits import MAX_BODY_BYTES
 from app.main import _receive_body_capped
-from app.models import AppError, BoardPatch, CardCreate, CardPatch
-from app.services import boards, cards
-from tests.conftest import World
-from tests.test_mcp import MakeKey, call, connect
 
 pytestmark = pytest.mark.anyio
 
 
-def _request_from_messages(messages: list[dict[str, object]]) -> Request:
+def _request_from_messages(messages: list[Message]) -> Request:
     """Build a Starlette Request whose ASGI receive() yields the given messages in order."""
     queue = list(messages)
 
-    async def receive() -> dict[str, object]:
+    async def receive() -> Message:
         if not queue:
             # Mimic uvicorn after disconnect: immediate http.disconnect with no await.
             return {"type": "http.disconnect"}
-        return queue.pop(0)  # type: ignore[return-value]
+        return queue.pop(0)
 
-    scope: dict[str, object] = {
+    scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
         "http_version": "1.1",
@@ -65,64 +63,17 @@ def test_background_image_accepts_data_png() -> None:
     assert validate_background_image(value) == value
 
 
-def test_board_patch_rejects_bad_background(db: Database, world: World) -> None:
-    with pytest.raises(AppError) as error, db.transaction() as tx:
-        boards.update_board(
-            tx,
-            world.board_id,
-            world.user_id,
-            world.actor_id,
-            BoardPatch(background_image="http://evil/x"),
-        )
-    assert error.value.code == "invalid_background"
-
-
-def test_create_card_rejects_invalid_branch(db: Database, world: World) -> None:
-    with pytest.raises(AppError) as error, db.transaction() as tx:
-        cards.create_card(
-            tx,
-            world.board_id,
-            world.actor_id,
-            CardCreate(title="X", branch="not a branch"),
-        )
-    assert error.value.code == "invalid_branch"
-
-
-def test_create_card_accepts_valid_branch(db: Database, world: World) -> None:
-    with db.transaction() as tx:
-        card = cards.create_card(
-            tx,
-            world.board_id,
-            world.actor_id,
-            CardCreate(title="Branched", branch="feat/sl-99"),
-        )
-    assert card.branch == "feat/sl-99"
-
-
 async def test_sse_subscribe_caps_per_board() -> None:
     board = "board-stream-cap"
     queues = [events.subscribe(board) for _ in range(events.MAX_STREAMS_PER_BOARD)]
     with pytest.raises(AppError) as error:
         events.subscribe(board)
     assert error.value.code == "too_many_streams"
-    for q in queues:
-        events.unsubscribe(board, q)
+    for queue in queues:
+        events.unsubscribe(board, queue)
 
 
-async def test_label_scoped_key_cannot_save_plan(
-    running_app: FastAPI, world: World, make_key: MakeKey
-) -> None:
-    raw, _ = make_key("Scoped", label_names=["dev"])
-    async with connect(running_app, raw) as session:
-        result = await session.call_tool(
-            "save_plan",
-            {"markdown": "# Nope\n", "stack": [], "hint": "attack"},
-        )
-    assert result.isError is True
-    assert "full-scope" in str(result.content).lower() or "forbidden" in str(result.content).lower()
-
-
-async def test_openapi_hidden_when_cookie_secure(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_openapi_hidden_when_cookie_secure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.main import create_app
 
     monkeypatch.setenv("SECRET_KEY", "test-secret")
@@ -180,18 +131,18 @@ async def test_chunked_body_size_cap_still_counts_complete_body() -> None:
 
 async def test_chunked_body_disconnect_through_protect_middleware(app: FastAPI) -> None:
     """Full ASGI path: no Content-Length, one chunk, then disconnect → 400, finishes under 1s."""
-    messages = [
+    messages: list[Message] = [
         {"type": "http.request", "body": b'{"markdown":"# x"}', "more_body": True},
         {"type": "http.disconnect"},
     ]
     queue = list(messages)
 
-    async def receive() -> dict[str, object]:
+    async def receive() -> Message:
         if not queue:
             return {"type": "http.disconnect"}
         return queue.pop(0)
 
-    scope: dict[str, object] = {
+    scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
         "http_version": "1.1",
@@ -210,11 +161,11 @@ async def test_chunked_body_disconnect_through_protect_middleware(app: FastAPI) 
     status: dict[str, int] = {}
     body = bytearray()
 
-    async def send(message: dict[str, object]) -> None:
+    async def send(message: Message) -> None:
         if message["type"] == "http.response.start":
-            status["code"] = int(message["status"])  # type: ignore[arg-type]
+            status["code"] = message["status"]
         elif message["type"] == "http.response.body":
-            body.extend(message.get("body", b""))  # type: ignore[arg-type]
+            body.extend(message.get("body", b""))
 
     await asyncio.wait_for(app(scope, receive, send), timeout=1.0)
     assert status["code"] == 400

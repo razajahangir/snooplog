@@ -1,23 +1,23 @@
 import { create } from 'zustand'
-import { addComment, listBoardComments, resolveComment } from '../services/comments'
-import { listEvents, subscribeEvents } from '../services/events'
-import { archiveBoard as archiveBoardRequest, createBoard, deleteBoard as deleteBoardRequest, listBoards, updateBoard } from '../services/boards'
-import { claimCard as claimCardApi, createCard, deleteCard as deleteCardRequest, listCards, moveCard as moveCardApi, updateCard } from '../services/cards'
-import { createKey, listKeys, revokeKey, setKeyLabels, testKey } from '../services/keys'
-import { getMe, listUsers, signInWithGoogle, signOutRequest } from '../services/users'
-import { createModule, listModules } from '../services/modules'
-import { addDependency, listDependencies, removeDependency } from '../services/dependencies'
+import { addComment, resolveComment } from '../services/comments'
+import { subscribeEvents } from '../services/events'
+import { archiveBoard as archiveBoardRequest, createBoard, deleteBoard as deleteBoardRequest, updateBoard } from '../services/boards'
+import { claimCard as claimCardApi, createCard, deleteCard as deleteCardRequest, moveCard as moveCardApi, updateCard } from '../services/cards'
+import { createKey, revokeKey, setKeyLabels, testKey } from '../services/keys'
+import { signInWithGoogle, signOutRequest } from '../services/users'
+import { createModule } from '../services/modules'
+import { addDependency, removeDependency } from '../services/dependencies'
 import { listTechnologies } from '../services/technologies'
 import { addPlanVersion, getPlan } from '../services/plans'
-import { listActors } from '../services/actors'
 import { ApiError } from '../services/api'
 import { type Actor, type Board, type BoardBackground, type ApiKey, type StackItem, type User, type Card, type Comment, type Dependency, type Label, type LabelColor, type LaneId, type Module, type ModuleColor, type Plan, type TrailEvent, MODULE_COLOR_ORDER } from '../types'
 import { dependencyError } from '../lib/deps'
 import { stackKey } from '../lib/versions'
+import { loadBoard, loadSession } from './sync'
 
 type Toast = { id: string; message: string; tone?: 'ok' | 'warn' }
 
-type AppState = {
+export type AppState = {
   ready: boolean
   boards: Board[]
   cards: Card[]
@@ -85,32 +85,8 @@ const refreshTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let stream: { boardId: string; close: () => void } | null = null
 
 export const useApp = create<AppState>((set, get) => {
-  /** Re-reads everything one board shows. The server is the source of truth for cascades (blockers, labels, ...). */
   const reloadBoard = async (boardId: string) => {
-    const [board, cards, modules, events, plan, apiKeys, dependencies, actors] = await Promise.all([
-      listBoards().then((all) => all.find((b) => b.id === boardId) ?? null),
-      listCards(boardId),
-      listModules(boardId),
-      listEvents(boardId),
-      getPlan(boardId),
-      listKeys(),
-      listDependencies(),
-      listActors(),
-    ])
-    const comments = await listBoardComments(boardId)
-    const s = get()
-    const oldIds = new Set(s.cards.filter((c) => c.boardId === boardId).map((c) => c.id))
-    set({
-      boards: board ? swapById(s.boards, board) : s.boards.filter((b) => b.id !== boardId),
-      cards: [...s.cards.filter((c) => c.boardId !== boardId), ...cards],
-      modules: [...s.modules.filter((m) => m.boardId !== boardId), ...modules],
-      events: [...s.events.filter((e) => e.boardId !== boardId), ...events].sort((a, b) => b.at.localeCompare(a.at)),
-      comments: [...s.comments.filter((c) => !oldIds.has(c.cardId)), ...comments],
-      plans: { ...s.plans, [boardId]: plan },
-      apiKeys,
-      dependencies,
-      actors,
-    })
+    set(await loadBoard(boardId, get()))
   }
 
   const refreshBoard = (boardId: string) => {
@@ -141,41 +117,7 @@ export const useApp = create<AppState>((set, get) => {
     toasts: [],
 
     hydrate: async () => {
-      const user = await getMe()
-      if (!user) {
-        set({ ready: true, user: null })
-        return
-      }
-      const [boards, actors] = await Promise.all([listBoards(), listActors()])
-      const cardSets = await Promise.all(boards.map((b) => listCards(b.id)))
-      const cards = cardSets.flat()
-      const [commentSets, eventSets, moduleSets, planSets, dependencies, apiKeys, users] = await Promise.all([
-        Promise.all(boards.map((b) => listBoardComments(b.id))),
-        Promise.all(boards.map((b) => listEvents(b.id))),
-        Promise.all(boards.map((b) => listModules(b.id))),
-        Promise.all(boards.map((b) => getPlan(b.id))),
-        listDependencies(),
-        listKeys(),
-        listUsers(),
-      ])
-      const plans: Record<string, Plan> = {}
-      boards.forEach((b, i) => {
-        plans[b.id] = planSets[i]
-      })
-      set({
-        ready: true,
-        user,
-        boards,
-        actors,
-        cards,
-        comments: commentSets.flat(),
-        modules: moduleSets.flat(),
-        dependencies,
-        events: eventSets.flat().sort((a, b) => b.at.localeCompare(a.at)),
-        plans,
-        apiKeys,
-        users,
-      })
+      set(await loadSession())
     },
 
     signIn: async () => signInWithGoogle(),

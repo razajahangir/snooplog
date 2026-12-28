@@ -11,11 +11,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from app import auth
+from app.auth import service as auth
+from app.boards import service as boards
+from app.cards import service as cards
+from app.cards.models import CardCreate
 from app.db import Database
+from app.keys import service as keys
+from app.keys.models import ApiKey
 from app.main import create_app
-from app.models import ApiKey, CardCreate
-from app.services import boards, cards, keys, plans
+from app.plans import service as plans
 
 
 @pytest.fixture
@@ -62,7 +66,7 @@ class World:
 def world(app: FastAPI, db: Database) -> World:
     with db.transaction() as tx:
         user = auth.upsert_user(tx, "dev@example.com", "Dev Person", None)
-        actor = tx.one("SELECT id FROM actors WHERE user_id = :u", u=user.id)
+        actor = tx.one("SELECT id FROM actors WHERE user_id = :user_id", user_id=user.id)
         assert actor is not None
         board = boards.create_board(tx, user.id, actor["id"], "Snooplog MVP", "warm")
         plans.save_plan(tx, board.id, actor["id"], "# Plan\n\n## Auth\nSign in.\n\n## Board\nColumns.\n", "Outline", [])
@@ -81,7 +85,7 @@ def make_key(db: Database, world: World) -> Callable[..., tuple[str, ApiKey]]:
     """Create an agent key on the board. Returns the raw key and its record."""
 
     def make(name: str = "Agent", label_names: list[str] | None = None) -> tuple[str, ApiKey]:
-        label_ids = [world.labels[n] for n in label_names or []]
+        label_ids = [world.labels[label_name] for label_name in label_names or []]
         with db.transaction() as tx:
             created = keys.create_key(tx, world.board_id, world.actor_id, name, label_names is None, label_ids)
         return created.raw, created.key
@@ -95,5 +99,5 @@ async def client(app: FastAPI, world: World) -> AsyncIterator[httpx.AsyncClient]
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://test", cookies={"sl_session": world.cookie}
-    ) as c:
-        yield c
+    ) as http_client:
+        yield http_client

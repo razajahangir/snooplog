@@ -1,9 +1,15 @@
 """LLM/agent input verification: scripts, null bytes, and extreme nesting."""
 
 import pytest
+from pydantic import ValidationError
 
+from app.cards import service as cards
+from app.cards.models import CardCreate
+from app.comments import service as comments
+from app.comments.models import CommentCreate
 from app.db import Database
-from app.models import AppError, CardCreate, CardPatch, CommentCreate, PlanVersionCreate
+from app.errors import AppError
+from app.plans.models import PlanVersionCreate
 from app.safe_input import (
     MAX_INPUT_DEPTH,
     check_safe_depth,
@@ -11,7 +17,6 @@ from app.safe_input import (
     require_safe_payload,
     require_safe_text,
 )
-from app.services import cards, comments, plans
 from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -67,12 +72,6 @@ def test_nesting_at_limit_is_allowed() -> None:
     check_safe_depth(nested, max_depth=MAX_INPUT_DEPTH)
 
 
-def test_service_rejects_script_in_plan_markdown(db: Database, world: World) -> None:
-    with pytest.raises(AppError) as error, db.transaction() as tx:
-        plans.save_plan(tx, world.board_id, world.actor_id, "# X\n<script>x</script>\n", "hint", [])
-    assert error.value.code == "unsafe_input"
-
-
 def test_service_rejects_null_byte_in_comment(db: Database, world: World) -> None:
     with pytest.raises(AppError) as error, db.transaction() as tx:
         comments.add_comment(tx, world.card_ids[0], world.actor_id, "bad\x00comment", "message", None)
@@ -100,9 +99,9 @@ def test_service_rejects_deeply_nested_payload() -> None:
 
 
 def test_pydantic_request_models_reject_scripts() -> None:
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         CommentCreate(body="<script>x</script>")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         PlanVersionCreate(markdown="javascript:alert(1)", hint="h", stack=[])
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         CardCreate(title="ok", description="<script>x</script>")

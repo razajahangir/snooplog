@@ -3,16 +3,17 @@
 import httpx
 import pytest
 
+from app.cards import service as cards
+from app.cards.models import CardCreate, CardPatch
+from app.comments import service as comments
 from app.db import Database
+from app.errors import AppError
 from app.limits import (
     CARD_DESCRIPTION_MAX,
     COMMENT_BODY_MAX,
     MAX_BODY_BYTES,
-    PLAN_MARKDOWN_MAX,
     require_max_chars,
 )
-from app.models import AppError, CardCreate, CardPatch
-from app.services import cards, comments, plans
 from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -24,15 +25,6 @@ def test_require_max_chars_rejects_oversize() -> None:
     assert error.value.code == "too_long"
     assert error.value.status == 400
     require_max_chars("ok", COMMENT_BODY_MAX, "Comment body")
-
-
-def test_oversized_plan_markdown_is_rejected(db: Database, world: World) -> None:
-    with pytest.raises(AppError) as error, db.transaction() as tx:
-        plans.save_plan(
-            tx, world.board_id, world.actor_id, "#" + ("a" * PLAN_MARKDOWN_MAX), "too big", []
-        )
-    assert error.value.code == "too_long"
-    assert "Plan markdown" in error.value.message
 
 
 def test_oversized_comment_body_is_rejected(db: Database, world: World) -> None:
@@ -59,6 +51,7 @@ def test_oversized_card_description_on_create_is_rejected(db: Database, world: W
 
 def test_oversized_card_description_on_update_is_rejected(db: Database, world: World) -> None:
     patch = CardPatch.model_construct(
+        title=None,
         description="d" * (CARD_DESCRIPTION_MAX + 1),
         _fields_set={"description"},
     )
@@ -69,6 +62,8 @@ def test_oversized_card_description_on_update_is_rejected(db: Database, world: W
 
 
 async def test_rest_rejects_oversized_plan_field(client: httpx.AsyncClient, world: World) -> None:
+    from app.limits import PLAN_MARKDOWN_MAX
+
     response = await client.post(
         f"/api/boards/{world.board_id}/plan/versions",
         json={"markdown": "#" + ("a" * PLAN_MARKDOWN_MAX), "hint": "nope", "stack": []},

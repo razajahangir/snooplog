@@ -32,8 +32,8 @@ def new_id() -> str:
     value = (int(time.time() * 1000) << 80) | secrets.randbits(80)
     value = (value & ~(0xF << 76)) | (0x7 << 76)  # version 7
     value = (value & ~(0x3 << 62)) | (0x2 << 62)  # RFC 4122 variant
-    h = f"{value:032x}"
-    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+    hex_id = f"{value:032x}"
+    return f"{hex_id[:8]}-{hex_id[8:12]}-{hex_id[12:16]}-{hex_id[16:20]}-{hex_id[20:]}"
 
 
 def now(plus_days: int = 0) -> str:
@@ -181,14 +181,14 @@ class Database:
         cols = {row[1] for row in self._conn.execute("PRAGMA table_info(boards)").fetchall()}
         if "rule_set" not in cols:
             return
-        from app.rule_set import DEFAULT_RULE_SET, RULE_MARKER
+        from app.rule_sets.upgrade import upgraded_markdown
 
         changed = False
         for row in self._conn.execute("SELECT id, rule_set FROM boards").fetchall():
             current = row[1] or ""
-            if RULE_MARKER in current:
+            new = upgraded_markdown(current)
+            if new == current:
                 continue
-            new = DEFAULT_RULE_SET if not current.strip() else f"{DEFAULT_RULE_SET}\n\n{current}"
             self._conn.execute(
                 "UPDATE boards SET rule_set = ?, rule_set_version = COALESCE(rule_set_version, 1) + 1 WHERE id = ?",
                 [new, row[0]],

@@ -60,22 +60,28 @@ const GROUPS: Tool[][] = [
  */
 export type LiveEditorProps = {
   initial: string
-  versions: PlanVersion[]
-  nextVersion: number
+  versions?: PlanVersion[]
+  nextVersion?: number
   onChange: (markdown: string) => void
   onSubmit: () => void
   onCancel?: () => void
+  ariaLabel?: string
+  autoFocus?: boolean
+  hideIds?: boolean
   /** Rendered between the toolbar and the text (the stack picker lives here). */
   children?: ReactNode
 }
 
 export function LiveEditor({
   initial,
-  versions,
-  nextVersion,
+  versions = [],
+  nextVersion = 1,
   onChange,
   onSubmit,
   onCancel,
+  ariaLabel = 'Plan markdown',
+  autoFocus = true,
+  hideIds = true,
   children,
 }: LiveEditorProps) {
   const host = useRef<HTMLDivElement | null>(null)
@@ -109,7 +115,7 @@ export function LiveEditor({
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage }),
           livePreview,
-          hideSectionIds,
+          hideIds ? hideSectionIds : [],
           tint,
           keymap.of([
             { key: 'Mod-b', run: cmd.wrap('**', 'bold') },
@@ -135,7 +141,7 @@ export function LiveEditor({
             ...defaultKeymap,
             ...historyKeymap,
           ]),
-          EditorView.contentAttributes.of({ 'aria-label': 'Plan markdown', spellcheck: 'false' }),
+          EditorView.contentAttributes.of({ 'aria-label': ariaLabel, spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) latest.current.onChange(u.state.doc.toString())
           }),
@@ -143,7 +149,7 @@ export function LiveEditor({
       }),
     })
     viewRef.current = view
-    view.focus()
+    if (autoFocus) view.focus()
     return () => {
       view.destroy()
       viewRef.current = null

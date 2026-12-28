@@ -1,7 +1,7 @@
 # Data contract (UI lock → ERD)
 
 Everything the locked UI reads or writes. Source of truth: `src/types.ts`. Demo data: `server/seed.py`.
-The UI talks to data only through `src/services/*`, so a real API replaces those files and nothing else.
+The UI talks to the server through `src/services/*`.
 
 ## Entities
 
@@ -9,7 +9,7 @@ The UI talks to data only through `src/services/*`, so a real API replaces those
 | ----------------- | ------------------------------------------------------------------------------------------------------- | ----- |
 | **users**         | id, email, name, avatar_url (nullable)                                                                   | People who sign in (Google). **Single user per board in v1**: no members, invites or roles. |
 | **actors**        | id, name, kind (`human`\|`agent`), initials, user_id → users (nullable)                                  | Humans and agents share one table so comments, claims and events point at one thing. `user_id` is set for humans only. Every API key creates its own agent actor. |
-| **boards**        | id, name, key_prefix, background, allow_backlog_to_todo, owner_id → users, next_card_number, created_at   | `key_prefix` (SL) is unique; card keys are `prefix-n` using `next_card_number`, which only goes up. One owner per board. |
+| **boards**        | id, name, key_prefix, background, owner_id → users, next_card_number, created_at   | `key_prefix` (SL) is unique; card keys are `prefix-n` using `next_card_number`, which only goes up. One owner per board. |
 | **labels**        | id, board_id, name, color                                                                                | Today stored as an array on the board; make it a table. Names are lowercase, unique per board. Color is a fixed set of 7. |
 | **card_labels**   | card_id, label_id                                                                                        | Many-to-many. |
 | **modules**       | id, board_id, name, color, order                                                                         | Color is a theme token name, not a hex. Unique name per board (case-insensitive). |
@@ -51,7 +51,7 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 - **Ids are never recycled:** a new id is checked against every id that has ever appeared in any version of the board's plan (all heading levels, `allSectionIds`), not just the latest. A section deleted in v4 can never have its id given to a different section in v5, so an old `plan_section_id` on a card can never point at the wrong section. (The only deliberate reuse is a heading retyped with the same title as one in the previous version.)
 - **Hidden:** the editor never shows the comment and the cursor skips it. Plan highlighting, the viewer and the diff all see the plan with the comments stripped (`stripSectionIds`), so adding ids is never a "change".
 - **Agents:** `get_plan` returns `sections: [{ id, title, markdown }]` (one per `#`/`##` heading, text up to the next one, comments removed). That `id` is the `planSectionId` for `create_cards`, `cards.plan_section_id` and the idempotency key `board_id:plan_section_id`. `create_cards` rejects an id that is not in the latest plan.
-- Code: `src/lib/planSections.ts`, `src/features/plan/liveMarkdown.ts` (`hideSectionIds`), `src/services/plans.ts`, `src/services/agent.ts`. The seed plans carry ids too (deterministic, same title keeps the same id across versions).
+- Code: `src/lib/planSections.ts`, `src/features/plan/liveMarkdown.ts` (`hideSectionIds`), `src/services/plans.ts`, `server/app/plans/`. The seed plans carry ids too (deterministic, same title keeps the same id across versions).
 - **Removed sections:** if a section is deleted, cards made from it keep their `plan_section_id`; the id just no longer resolves.
   - The Plan page shows a warning, "N cards point at a plan section that is gone", listing each card with a link that opens it (`orphanedCards` in `src/lib/planSections.ts`). It is computed from the latest plan and the cards; nothing is stored.
   - `get_plan_changes(boardId, fromVersion, toVersion)` (`getPlanChangesForAgent`) returns `{ added: [{ id, title, markdown }], renamed: [{ id, from, to }], removed: [{ id, title, cards: [{ id, key, title, status }] }] }`. Sections are matched by id (`diffSections`); a renamed section keeps its id. `cards` on a removed section are the cards that point at it and that the calling key may see (label scope). Unknown versions throw.
@@ -72,10 +72,10 @@ Every heading in `plan_versions.markdown` carries a short random id as an HTML c
 ## Rules the backend must enforce
 
 1. A card can only depend on cards of the same board, and never create a cycle.
-2. Agents cannot move Backlog → To do unless `boards.allow_backlog_to_todo` (the attempt writes a `locked_move` event).
+2. Agents cannot move a card to To do, Backlog, or Done. A human moves Backlog → To do. A refused agent move writes a `locked_move` event.
 3. A `blocker` comment on an In progress card moves it to Blocked (and writes a `card_moved` event with reason "Blocker raised"). Resolving the last open blocker on a Blocked card moves it back to In progress (`card_moved`, reason "Blocker resolved") and writes a `blocker_resolved` event.
 4. Removing a label removes it from cards and from key scopes. Deleting a module (not in the UI yet) sets `cards.module_id` to null.
-5. `claim_card` is atomic (one `UPDATE … WHERE claimed_by IS NULL`).
+5. `claim_card` is atomic (one `UPDATE … WHERE claimed_by IS NULL`). A claim stops other agents from editing the card. Humans may still edit, comment, move, and unblock a claimed card.
 6. Every write (UI or MCP) appends an `events` row.
 7. Agent card creation is idempotent per `board_id + plan_section_id`: a repeat returns the existing card.
 8. Revoked keys are rejected. Every agent response is `{ data, notifications? }`; `notifications` is left out when empty.

@@ -7,7 +7,7 @@ import re
 import socket
 from urllib.parse import urlparse
 
-from app.models import AppError
+from app.errors import InvalidBranch, InvalidRemote
 
 # A single git ref (no leading slash, no '..', no spaces). Examples: feat/sl-38, main.
 _BRANCH = re.compile(r"^(?!/)(?!.*(?:\.\.|@{|//))[A-Za-z0-9][A-Za-z0-9._/-]{0,198}[A-Za-z0-9]$")
@@ -24,11 +24,7 @@ def check_branch_name(name: str) -> None:
     if not name:
         return
     if name.endswith(".lock") or not _BRANCH.fullmatch(name):
-        raise AppError(
-            "invalid_branch",
-            "Branch must be a git ref: letters, digits, '/', '-', '_'; no spaces or '..'.",
-            400,
-        )
+        raise InvalidBranch()
 
 
 def validate_git_remote(remote: str) -> str:
@@ -39,22 +35,18 @@ def validate_git_remote(remote: str) -> str:
     """
     value = (remote or "").strip()
     if not value:
-        raise AppError("invalid_remote", "Git remote must be an https:// URL.", 400)
+        raise InvalidRemote("Git remote must be an https:// URL.")
     if value.startswith(("http://", "ssh://", "git@", "file:", "git://")):
-        raise AppError(
-            "invalid_remote",
-            "Git remote must be an https:// URL (http, ssh, and git@ are not allowed).",
-            400,
-        )
+        raise InvalidRemote("Git remote must be an https:// URL (http, ssh, and git@ are not allowed).")
     if not value.startswith("https://"):
-        raise AppError("invalid_remote", "Git remote must be an https:// URL.", 400)
+        raise InvalidRemote("Git remote must be an https:// URL.")
 
     parsed = urlparse(value)
     host = parsed.hostname
     if parsed.scheme != "https" or not host or not parsed.path or parsed.path == "/":
-        raise AppError("invalid_remote", "Git remote must be an https:// URL with a host and path.", 400)
+        raise InvalidRemote("Git remote must be an https:// URL with a host and path.")
     if parsed.username is not None or parsed.password is not None:
-        raise AppError("invalid_remote", "Git remote must not include credentials in the URL.", 400)
+        raise InvalidRemote("Git remote must not include credentials in the URL.")
 
     _assert_public_host(host)
     return value
@@ -68,27 +60,19 @@ def _assert_public_host(host: str) -> None:
         literal = None
     if literal is not None:
         if _is_blocked_ip(literal):
-            raise AppError(
-                "invalid_remote",
-                "Git remote must not point at a private, loopback, or link-local address.",
-                400,
-            )
+            raise InvalidRemote("Git remote must not point at a private, loopback, or link-local address.")
         return
 
     try:
         infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except socket.gaierror as error:
-        raise AppError("invalid_remote", "Could not resolve git remote host.", 400) from error
+        raise InvalidRemote("Could not resolve git remote host.") from error
     if not infos:
-        raise AppError("invalid_remote", "Could not resolve git remote host.", 400)
+        raise InvalidRemote("Could not resolve git remote host.")
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if _is_blocked_ip(ip):
-            raise AppError(
-                "invalid_remote",
-                "Git remote host resolves to a private, loopback, or link-local address.",
-                400,
-            )
+            raise InvalidRemote("Git remote host resolves to a private, loopback, or link-local address.")
 
 
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:

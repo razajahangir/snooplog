@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: snooplog-server
+    runtime: docker
+    plan: free
+    region: oregon
+    repo: https://github.com/razajahangir/snooplog
+    branch: main
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    buildFilter:
+      paths:
+        - server/**
+    envVars:
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_AUTH_TOKEN
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
