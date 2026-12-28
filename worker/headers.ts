@@ -1,7 +1,7 @@
 /** Browser protections for the static app. Proxied /api and /mcp keep the API's own headers. */
 
 // sha256 of the inline theme script in index.html. Update this if that script changes.
-const THEME_SCRIPT_HASH = "'sha256-ZyfWBlTg1gIabDL3/4yJOUnaIMHSSSIh2XmwG7advC0='"
+const THEME_SCRIPT_HASH = "'sha256-JjKp89GiSiFEqJgfFcYpqgwDVrD2VG5M6t0O4pwMK0M='"
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
