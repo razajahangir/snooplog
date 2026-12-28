@@ -89,7 +89,7 @@ export function BoardsHome() {
                 </div>
                 <div className="p-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="min-w-0 truncate font-serif text-[18px] leading-tight font-medium text-foreground">{b.name}</p>
+                    <p className="min-w-0 truncate text-[16px] leading-tight font-semibold tracking-[-0.01em] text-foreground">{b.name}</p>
                     <span className="font-mono text-[11px] text-subtle">
                       {bc.length} {bc.length === 1 ? 'card' : 'cards'}
                     </span>
@@ -212,7 +212,7 @@ export function BoardsHome() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-veil/50 px-4 text-[13px] font-medium text-muted transition-colors hover:bg-veil/80 hover:text-foreground sm:min-w-[96px]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-bubble px-4 text-[13px] font-medium text-muted transition-colors hover:bg-hover hover:text-foreground sm:min-w-[96px]"
             >
               Cancel
             </button>

@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
         role="alert"
         className={`flex flex-col items-center gap-3 text-center ${compact ? 'px-6 py-12' : 'px-6 py-24'}`}
       >
-        <p className="font-serif text-[22px] leading-tight font-medium">Something went wrong with {what}</p>
+        <p className="text-[19px] leading-tight font-semibold tracking-[-0.01em]">Something went wrong with {what}</p>
         <p className="max-w-sm text-[13px] text-muted">
           Nothing you saved is lost. Try again, and if it keeps happening reload the page.
         </p>

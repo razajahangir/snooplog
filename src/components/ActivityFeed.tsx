@@ -41,7 +41,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
                 if (e.cardId) nav(`/b/${boardId}?card=${e.cardId}`)
                 else nav(`/b/${boardId}/trail`)
               }}
-              className="flex w-full items-baseline gap-2.5 rounded-[8px] px-1.5 py-1 text-left text-[12px] leading-snug transition-colors hover:bg-veil/45"
+              className="flex w-full items-baseline gap-2.5 rounded-[8px] px-1.5 py-1 text-left text-[12px] leading-snug transition-colors hover:bg-hover"
             >
               <span className="w-7 shrink-0 font-mono text-[11px] text-subtle">{shortTime(e.at)}</span>
               <span className="min-w-0 flex-1 truncate text-muted">
@@ -77,14 +77,14 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
           onClick={() => setOpen(true)}
           className="fixed right-5 bottom-5 z-20 hidden bg-transparent p-0 lg:inline-flex"
         >
-          <GlassPanel className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-2 text-[12px] font-medium text-foreground shadow-[0_8px_24px_rgba(21,26,23,0.1)]">
+          <GlassPanel className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-2 text-[12px] font-medium text-foreground shadow-[0_8px_24px_rgba(15,16,20,0.1)]">
             <span className="h-2 w-2 rounded-full bg-brand" />
             Live activity
           </GlassPanel>
         </button>
       ) : (
         <aside className="fixed right-5 bottom-5 z-20 hidden w-[308px] lg:block">
-          <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(21,26,23,0.12)]">
+          <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(15,16,20,0.12)]">
             <div className="mb-2.5 flex items-center gap-2 text-[12px]">
               <span className="h-2 w-2 rounded-full bg-brand" />
               <span className="font-medium text-foreground">Live activity</span>
@@ -93,7 +93,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
               </Link>
               <button
                 type="button"
-                className="rounded-full p-1 text-subtle transition-colors hover:bg-veil/40 hover:text-foreground"
+                className="rounded-full p-1 text-subtle transition-colors hover:bg-hover hover:text-foreground"
                 onClick={() => setOpen(false)}
                 aria-label="Hide activity"
               >
@@ -120,7 +120,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
       <div className={`fixed right-4 bottom-4 z-20 lg:hidden ${mobileOpen ? '' : 'hidden'}`}>
         {mobileOpen && (
           <aside className="w-[min(320px,calc(100vw-2.5rem))]">
-            <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(21,26,23,0.12)]">
+            <GlassPanel className="w-full rounded-[18px] border border-line p-3.5 shadow-[0_12px_32px_rgba(15,16,20,0.12)]">
               <div className="mb-2.5 flex items-center gap-2 text-[12px]">
                 <span className="h-2 w-2 rounded-full bg-brand" />
                 <span className="font-medium text-foreground">Live activity</span>
@@ -133,7 +133,7 @@ export function ActivityFeed({ boardId }: { boardId: string }) {
                 </Link>
                 <button
                   type="button"
-                  className="grid h-11 w-11 place-items-center rounded-full text-subtle transition-colors hover:bg-veil/40 hover:text-foreground"
+                  className="grid h-11 w-11 place-items-center rounded-full text-subtle transition-colors hover:bg-hover hover:text-foreground"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Hide activity"
                 >

@@ -121,7 +121,7 @@ export function PlanPage() {
               aria-selected={planPane === id}
               onClick={() => setPlanPane(id)}
               className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] ${
-                planPane === id ? 'bg-brand-soft font-semibold text-foreground' : 'text-muted hover:bg-hover'
+                planPane === id ? 'bg-hover font-semibold text-foreground' : 'text-muted hover:bg-hover'
               }`}
             >
               {id === 'plan' ? 'Plan' : 'Versions'}

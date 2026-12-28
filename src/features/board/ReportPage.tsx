@@ -76,7 +76,7 @@ export function ReportPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section>
-          <h2 className="mb-3 font-serif text-[20px] leading-tight font-medium">Decision log</h2>
+          <h2 className="mb-3 text-[17px] leading-tight font-semibold tracking-[-0.01em]">Decision log</h2>
           <ul className="space-y-2.5">
             {decisions.map((e) => {
               const card = cards.find((c) => c.id === e.cardId)
@@ -111,7 +111,7 @@ export function ReportPage() {
         </section>
 
         <section>
-          <h2 className="mb-3 font-serif text-[20px] leading-tight font-medium">Recent timeline</h2>
+          <h2 className="mb-3 text-[17px] leading-tight font-semibold tracking-[-0.01em]">Recent timeline</h2>
           <ol className="ml-1.5 border-l border-line pl-5">
             {events.slice(0, 10).map((e) => {
               const who = actors.find((a) => a.id === e.actorId)

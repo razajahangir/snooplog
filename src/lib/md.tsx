@@ -36,7 +36,7 @@ export function MiniMd({ text }: { text: string }) {
       const level = h[1].length
       const cls =
         level === 1
-          ? 'font-serif text-[20px] font-medium tracking-[-0.014em] break-words text-foreground sm:text-[22px]'
+          ? 'text-[17px] font-semibold tracking-[-0.015em] break-words text-foreground sm:text-[19px]'
           : level === 2
             ? 'pt-2 text-[15px] font-medium break-words text-foreground sm:text-[16px]'
             : 'pt-1 text-[14.5px] font-medium break-words text-foreground'
