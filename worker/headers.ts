@@ -5,7 +5,8 @@ const THEME_SCRIPT_HASH = "'sha256-JjKp89GiSiFEqJgfFcYpqgwDVrD2VG5M6t0O4pwMK0M='
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  `script-src 'self' ${THEME_SCRIPT_HASH}`,
+  // Cloudflare injects its Web Analytics beacon on the proxied app host.
+  `script-src 'self' ${THEME_SCRIPT_HASH} https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: https://*.googleusercontent.com",
