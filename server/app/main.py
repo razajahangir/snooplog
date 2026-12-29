@@ -34,6 +34,7 @@ from app.limits import MAX_BODY_BYTES
 from app.mcp.server import create_mcp
 from app.plans.api import router as plans_router
 from app.ratelimit import RateLimiter
+from app.request_timings import add_request_timings
 from app.rule_sets.api import router as rule_sets_router
 from app.stream.api import router as stream_router
 
@@ -119,6 +120,7 @@ def create_app() -> FastAPI:
     _attach_state(app, settings)
     _add_middleware(app, settings)
     _add_protect(app, settings)
+    add_request_timings(app)  # added last, so it is outermost and measures all of the above
     _add_exception_handlers(app)
     _include_routers(app)
     mcp = create_mcp(app)

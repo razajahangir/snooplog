@@ -27,6 +27,7 @@ from app.keys.models import ApiKey
 from app.keys.service import notifications_for, touch_key
 from app.mcp.tools import TOOLS
 from app.ratelimit import RateLimiter
+from app.request_timings import name_agent_tool
 
 
 def _register_feature_tools() -> None:
@@ -83,6 +84,7 @@ def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., A
         context: Context[Any, Any, Any] = arguments.pop("context")
         request = context.request_context.request
         authorization = request.headers.get("authorization") if request else None
+        name_agent_tool(fn.__name__)
         ip = client_ip(request) if request else "unknown"
         try:
             data, (notifications, changes) = await run_in_threadpool(_run_tool, app, fn, arguments, authorization, ip)
