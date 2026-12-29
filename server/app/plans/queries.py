@@ -5,7 +5,8 @@ from app.db import Row, Tx
 
 
 def plan_versions_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all(
+    return tx.all_in_pages(
+        20,  # one version can be 100,000 characters
         "SELECT * FROM plan_versions WHERE board_id = :board_id ORDER BY version",
         board_id=board_id,
     )

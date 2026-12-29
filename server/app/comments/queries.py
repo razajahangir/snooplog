@@ -4,7 +4,8 @@ from app.db import Row, Tx
 
 
 def comments_for_card(tx: Tx, card_id: str) -> list[Row]:
-    return tx.all(
+    return tx.all_in_pages(
+        200,
         "SELECT * FROM comments WHERE card_id = :card_id ORDER BY created_at, id",
         card_id=card_id,
     )
@@ -20,7 +21,8 @@ def recent_comments_for_card(tx: Tx, card_id: str, count: int) -> list[Row]:
 
 
 def comments_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all(
+    return tx.all_in_pages(
+        200,
         """SELECT comments.* FROM comments JOIN cards ON cards.id = comments.card_id
            WHERE cards.board_id = :board_id ORDER BY comments.created_at, comments.id""",
         board_id=board_id,

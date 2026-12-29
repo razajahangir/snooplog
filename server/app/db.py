@@ -78,6 +78,17 @@ class Tx:
         columns = [column[0] for column in cursor.description]
         return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
+    def all_in_pages(self, page_size: int, sql: str, **params: Any) -> list[Row]:
+        """Like `all`, for lists that can get big. Turso refuses to send more than 10 MB in one answer, so choose
+        a page size whose largest possible rows stay below that. The query needs an ORDER BY without ties."""
+        rows: list[Row] = []
+        while True:
+            page = self.all(f"{sql} LIMIT :page_size OFFSET :page_start", page_size=page_size,
+                            page_start=len(rows), **params)
+            rows += page
+            if len(page) < page_size:
+                return rows
+
     def one(self, sql: str, **params: Any) -> Row | None:
         """Run a SELECT and return the first row, or None."""
         rows = self.all(sql, **params)

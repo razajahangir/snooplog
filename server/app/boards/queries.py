@@ -12,7 +12,8 @@ def board_for_owner(tx: Tx, board_id: str, user_id: str) -> Row | None:
 
 
 def boards_for_owner(tx: Tx, user_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM boards WHERE owner_id = :user_id ORDER BY created_at", user_id=user_id)
+    # A background image can be 2 MB.
+    return tx.all_in_pages(4, "SELECT * FROM boards WHERE owner_id = :user_id ORDER BY created_at, id", user_id=user_id)
 
 
 def board_count_for_owner(tx: Tx, user_id: str) -> int:
@@ -126,7 +127,9 @@ def delete_module_row(tx: Tx, module_id: str) -> None:
 
 
 def events_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM events WHERE board_id = :board_id ORDER BY at DESC", board_id=board_id)
+    return tx.all_in_pages(
+        1000, "SELECT * FROM events WHERE board_id = :board_id ORDER BY at DESC, id DESC", board_id=board_id
+    )
 
 
 def actors_for_owner(tx: Tx, user_id: str) -> list[Row]:

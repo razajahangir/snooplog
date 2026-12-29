@@ -67,7 +67,8 @@ def insert_acceptance(
 
 
 def acceptance_for_cards(tx: Tx, ids_json: str) -> list[Row]:
-    return tx.all(
-        "SELECT * FROM acceptance_items WHERE card_id IN (SELECT value FROM json_each(:ids)) ORDER BY ord",
+    return tx.all_in_pages(
+        1000,
+        "SELECT * FROM acceptance_items WHERE card_id IN (SELECT value FROM json_each(:ids)) ORDER BY ord, id",
         ids=ids_json,
     )

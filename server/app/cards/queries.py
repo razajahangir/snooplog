@@ -21,7 +21,9 @@ def board_owned_by(tx: Tx, board_id: str, user_id: str) -> Row | None:
 
 
 def cards_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM cards WHERE board_id = :board_id ORDER BY status, position", board_id=board_id)
+    return tx.all_in_pages(
+        200, "SELECT * FROM cards WHERE board_id = :board_id ORDER BY status, position, id", board_id=board_id
+    )
 
 
 def board_counter(tx: Tx, board_id: str) -> Row | None:
