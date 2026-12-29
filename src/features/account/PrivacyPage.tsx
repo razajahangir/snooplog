@@ -55,18 +55,6 @@ export function PrivacyPage() {
           Copies in our backups disappear within 30 days.
         </p>
       </Section>
-
-      {brand.contactEmail && (
-        <Section title="Questions">
-          <p>
-            Write to{' '}
-            <a href={`mailto:${brand.contactEmail}`} className="underline hover:text-foreground">
-              {brand.contactEmail}
-            </a>
-            , also to ask for a copy of your data.
-          </p>
-        </Section>
-      )}
     </main>
   )
 }
