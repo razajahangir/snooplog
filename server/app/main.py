@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.account.api import router as account_router
 from app.auth.api import router as auth_router
 from app.auth.service import build_oauth
 from app.boards.api import router as boards_router
@@ -235,6 +236,6 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(auth_router)
     for router in (
         boards_router, cards_router, comments_router, plans_router, keys_router, rule_sets_router, stream_router,
-        health_router,
+        health_router, account_router,
     ):
         app.include_router(router)

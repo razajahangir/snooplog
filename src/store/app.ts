@@ -4,7 +4,7 @@ import { subscribeEvents } from '../services/events'
 import { archiveBoard as archiveBoardRequest, createBoard, deleteBoard as deleteBoardRequest, updateBoard } from '../services/boards'
 import { claimCard as claimCardApi, createCard, deleteCard as deleteCardRequest, moveCard as moveCardApi, updateCard } from '../services/cards'
 import { createKey, revokeKey, setKeyLabels, testKey } from '../services/keys'
-import { signInWithGoogle, signOutRequest } from '../services/users'
+import { deleteAccountRequest, signInWithGoogle, signOutRequest } from '../services/users'
 import { createModule } from '../services/modules'
 import { addDependency, removeDependency } from '../services/dependencies'
 import { listTechnologies } from '../services/technologies'
@@ -40,6 +40,8 @@ export type AppState = {
   hydrate: () => Promise<void>
   signIn: () => Promise<void>
   signOut: () => Promise<void>
+  /** Deletes the account on the server, then shows the sign-in screen. Throws when the server refuses. */
+  deleteAccount: () => Promise<void>
   /** The signed-in person's own actor id (what the server stamps on their changes). */
   meActorId: () => string | null
   /** Re-read one board from the server (cards, trail, keys, plan, ...). Calls close together share one read. */
@@ -97,6 +99,11 @@ export const useApp = create<AppState>((set, get) => {
     )
   }
 
+  const showSignIn = () => {
+    get().watchBoard(null)
+    set({ user: null, boards: [], cards: [], comments: [], modules: [], dependencies: [], events: [], actors: [], plans: {}, apiKeys: [], users: [] })
+  }
+
   return {
     ready: false,
     boards: [],
@@ -124,8 +131,12 @@ export const useApp = create<AppState>((set, get) => {
 
     signOut: async () => {
       await signOutRequest().catch(() => {})
-      get().watchBoard(null)
-      set({ user: null, boards: [], cards: [], comments: [], modules: [], dependencies: [], events: [], actors: [], plans: {}, apiKeys: [], users: [] })
+      showSignIn()
+    },
+
+    deleteAccount: async () => {
+      await deleteAccountRequest()
+      showSignIn()
     },
 
     meActorId: () => {

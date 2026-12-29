@@ -1,17 +1,20 @@
-import { LogOut, Moon } from 'lucide-react'
+import { LogOut, Moon, Shield, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { DeleteAccountModal } from '../features/account/DeleteAccountModal'
 import { useApp } from '../store/app'
 import { useTheme } from '../themes'
 import { AnchoredPanel } from './AnchoredPanel'
 import { Switch } from './Switch'
 
-/** Avatar button in the top bar: name, email, dark mode and sign out. */
+/** Avatar button in the top bar: name, email, dark mode, privacy, sign out and account deletion. */
 export function AccountMenu() {
   const user = useApp((s) => s.user)
   const signOut = useApp((s) => s.signOut)
   const mode = useTheme((s) => s.mode)
   const setMode = useTheme((s) => s.setMode)
   const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const btn = useRef<HTMLButtonElement | null>(null)
   if (!user) return null
   const initials = user.name
@@ -44,6 +47,13 @@ export function AccountMenu() {
             <span className="flex-1">Dark mode</span>
             <Switch checked={mode === 'dark'} onChange={(on) => setMode(on ? 'dark' : 'light')} label="Dark mode" />
           </div>
+          <Link
+            to="/privacy"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] text-foreground hover:bg-hover"
+          >
+            <Shield className="h-3.5 w-3.5 text-muted" /> Privacy
+          </Link>
           <button
             type="button"
             onClick={() => {
@@ -54,8 +64,19 @@ export function AccountMenu() {
           >
             <LogOut className="h-3.5 w-3.5 text-muted" /> Sign out
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              setDeleting(true)
+            }}
+            className="flex min-h-11 w-full items-center gap-2 rounded-[8px] px-2.5 text-[13px] text-danger hover:bg-hover"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete account
+          </button>
         </div>
       </AnchoredPanel>
+      <DeleteAccountModal open={deleting} onClose={() => setDeleting(false)} email={user.email} />
     </>
   )
 }

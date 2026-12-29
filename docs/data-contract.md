@@ -7,7 +7,7 @@ The UI talks to the server through `src/services/*`.
 
 | Entity            | Fields (stored)                                                                                         | Notes |
 | ----------------- | ------------------------------------------------------------------------------------------------------- | ----- |
-| **users**         | id, email, name, avatar_url (nullable)                                                                   | People who sign in (Google). **Single user per board in v1**: no members, invites or roles. |
+| **users**         | id, email, name, avatar_url (nullable)                                                                   | People who sign in (Google). **Single user per board in v1**: no members, invites or roles. `DELETE /api/me` removes the user and everything they own. |
 | **actors**        | id, name, kind (`human`\|`agent`), initials, user_id → users (nullable)                                  | Humans and agents share one table so comments, claims and events point at one thing. `user_id` is set for humans only. Every API key creates its own agent actor. |
 | **boards**        | id, name, key_prefix, background, owner_id → users, next_card_number, created_at, git_remote, rule_set, rule_set_version, rule_set_hint   | `key_prefix` (SL) is unique; card keys are `prefix-n` using `next_card_number`, which only goes up. One owner per board. Agents read `gitRemote`, rule `version`, and `hint` from `get_rule_set`. |
 | **labels**        | id, board_id, name, color                                                                                | Today stored as an array on the board; make it a table. Names are lowercase, unique per board. Color is a fixed set of 7. |

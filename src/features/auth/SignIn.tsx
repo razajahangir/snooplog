@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { brand } from '../../brand'
 import { Panel } from '../../components/Panel'
 import { Logo } from '../../components/Logo'
@@ -44,6 +45,9 @@ export function SignIn() {
               Continue as test user (no Google)
             </button>
           )}
+          <Link to="/privacy" className="mt-4 inline-block text-[12px] text-muted underline hover:text-foreground">
+            Privacy
+          </Link>
         </Panel>
       </div>
     </main>
