@@ -82,6 +82,16 @@ Then ask your agent: *"Use snooplog to list the cards that are ready and start t
 - `server/`: FastAPI server with the REST API, the MCP endpoint at `/mcp` and live updates over SSE. Data is in SQLite, or Turso for hosting. See [`server/README.md`](server/README.md) for tests and deployment settings.
 - Real sign-in uses Google OAuth: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env` and set `DEV_LOGIN=false`. Add `http://localhost:5173/api/auth/callback` as a redirect URI.
 
+## Test
+
+```bash
+npm test                          # frontend unit tests
+npx playwright install chromium   # once
+npm run test:e2e                  # a real browser, with its own server and a throwaway database
+```
+
+Server tests are described in [`server/README.md`](server/README.md).
+
 ## Light and dark mode
 
 The **Dark mode** switch is in the account menu (top right). It applies to the whole app and every board, and is saved in this browser. Until you use it, the app follows your device.
