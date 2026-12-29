@@ -18,6 +18,7 @@ from typing import Any
 
 import libsql
 
+from app import request_timings
 from app.config import Settings
 from app.turso_http import TursoClient, TursoTransaction
 
@@ -140,7 +141,9 @@ class Database:
     @contextmanager
     def transaction(self) -> Iterator[Tx]:
         """Commit when the block ends, roll back if it raises."""
-        with self._lock:
+        with request_timings.measure("save_queue_ms"):  # waiting for another save on this server
+            self._lock.acquire()
+        try:
             conn = self._turso.begin() if self._turso else self._conn
             tx = Tx(conn)
             try:
@@ -149,6 +152,8 @@ class Database:
             except BaseException:
                 conn.rollback()
                 raise
+        finally:
+            self._lock.release()
         for action in tx._after_commit:
             action()
 

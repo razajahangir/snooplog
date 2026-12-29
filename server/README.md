@@ -47,6 +47,16 @@ The first boot fails until `SECRET_KEY` is set. With `COOKIE_SECURE=true` it mus
 
 Unexpected errors go to Sentry when `SENTRY_DSN` is set here and `VITE_SENTRY_DSN` is set in the Cloudflare build. No personal data, request content or variables are sent (`app/error_reporting.py`, `src/lib/errorReporting.ts`).
 
+Sentry also gets one record per request, except health checks and live streams (`app/request_timings.py`). It has the route or agent tool, the status, the duration, and these numbers:
+
+| Number | High means |
+| --- | --- |
+| `snooplog.db_ms`, `snooplog.db_trips` | The database or the network to it is slow, or there are too many trips |
+| `snooplog.db_busy_retries` | Something else was writing to the database |
+| `snooplog.save_queue_ms` | The request waited for another save on this server |
+| `snooplog.server_paused_ms` | Render paused the server for using too much processor time |
+| `snooplog.server_cpu_ms` | Processor time the whole server used meanwhile |
+
 ## Backups
 
 `scripts/turso_backup.py` makes a checked copy of the Turso database and restores it into a new one. See [`docs/restore.md`](../docs/restore.md).

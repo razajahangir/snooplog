@@ -42,8 +42,8 @@ export function PrivacyPage() {
           <li>Render: runs the server.</li>
           <li>Turso: stores the database.</li>
           <li>
-            Sentry: receives crash reports. They say what broke and on which page, without your name, email or what you
-            typed.
+            Sentry: receives crash reports and how long requests took. They say what broke or was slow and where, without
+            your name, email or what you typed.
           </li>
         </ul>
         <p>Like any website, these companies see your IP address when your browser connects to them.</p>

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from app import request_timings
 from app.errors import DatabaseUnavailable, SaveUnconfirmed
 
 log = logging.getLogger("snooplog.turso")
@@ -66,9 +67,11 @@ class TursoClient:
 
     def post(self, base_url: str, baton: str | None, requests: list[dict[str, Any]]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self._token}"} if self._token else {}
-        response = self._http.post(
-            f"{base_url}/v3/pipeline", json={"baton": baton, "requests": requests}, headers=headers
-        )
+        request_timings.add("db_trips", 1)
+        with request_timings.measure("db_ms"):
+            response = self._http.post(
+                f"{base_url}/v3/pipeline", json={"baton": baton, "requests": requests}, headers=headers
+            )
         response.raise_for_status()
         reply: dict[str, Any] = response.json()
         return reply
@@ -134,6 +137,7 @@ class TursoTransaction:
                     raise
                 if delay is None:
                     raise DatabaseUnavailable() from error
+                request_timings.add("db_busy_retries", 1)
                 time.sleep(delay)
         raise AssertionError("unreachable")
 
