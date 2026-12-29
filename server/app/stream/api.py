@@ -13,14 +13,15 @@ from app import events
 from app.auth.api import load_user
 from app.boards import service as boards
 from app.boards.models import TrailEvent
-from app.db import Database
+from app.db import Database, lowest_id_at
 from app.errors import AppError
 from app.stream.service import RECENT, latest_event_id, newest_events
 
 router = APIRouter(prefix="/api", tags=["stream"])
 
 KEEPALIVE_SECONDS = 15
-POLL_SECONDS = 2  # also look in the database, so events written by another server process arrive too
+POLL_SECONDS = 10  # also look in the database, so events written by another server process arrive too
+OVERLAP_SECONDS = 30  # look back this far, because an id is made before its transaction commits
 SESSION_RECHECK_SECONDS = 15  # close the stream after logout; tests monkeypatch this short
 
 
@@ -98,10 +99,11 @@ async def _next_frames(
         return [], idle
     except TimeoutError:
         pass
+    after_id = max(started_at, lowest_id_at(time.time() - POLL_SECONDS - OVERLAP_SECONDS))
     fresh = [
         event
-        for event in await run_in_threadpool(newest_events, db, board_id)
-        if event.id > started_at and event.id not in sent
+        for event in await run_in_threadpool(newest_events, db, board_id, after_id)
+        if event.id not in sent
     ]
     frames = []
     for event in fresh:

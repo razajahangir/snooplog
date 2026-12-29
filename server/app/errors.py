@@ -26,6 +26,22 @@ class RateLimited(AppError):
         super().__init__("rate_limited", message, 429)
 
 
+class DatabaseUnavailable(AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            "database_unavailable", "The database is not reachable right now. Nothing was saved. Try again.", 503
+        )
+
+
+class SaveUnconfirmed(AppError):
+    """The connection broke during the commit, so nobody knows whether it went through."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "save_unconfirmed", "The connection dropped while saving. Reload to see whether it was saved.", 503
+        )
+
+
 class InvalidBranch(AppError):
     def __init__(self) -> None:
         super().__init__(

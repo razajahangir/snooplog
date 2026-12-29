@@ -47,7 +47,10 @@ CATALOG: list[CatalogTech] = [
 def get_plan(tx: Tx, board_id: str) -> Plan:
     """Every version of the board's plan, oldest first. A board without a plan has no versions."""
     rows = queries.plan_versions_for_board(tx, board_id)
-    return Plan(board_id=board_id, versions=[_to_version(tx, row) for row in rows])
+    stacks: dict[int, list[Row]] = {}
+    for item in queries.stacks_for_board(tx, board_id):
+        stacks.setdefault(item["version"], []).append(item)
+    return Plan(board_id=board_id, versions=[_to_version(row, stacks.get(row["version"], [])) for row in rows])
 
 
 def save_plan(tx: Tx, board_id: str, actor_id: str, markdown: str, hint: str, stack: list[StackItem]) -> int:
@@ -183,8 +186,7 @@ def _removed_section(tx: Tx, key: ApiKey, section: PlanSection) -> RemovedSectio
     return RemovedSection(id=section.id, title=section.title, cards=[CardRef(**row) for row in rows])
 
 
-def _to_version(tx: Tx, row: Row) -> PlanVersion:
-    items = queries.stack_for_version(tx, row["board_id"], row["version"])
+def _to_version(row: Row, items: list[Row]) -> PlanVersion:
     stack = [
         StackItem(
             position=item["position"], name=item["name"], category=item["category"],

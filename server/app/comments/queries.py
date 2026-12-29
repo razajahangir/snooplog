@@ -37,7 +37,7 @@ def insert_comment(
     reason: str | None,
     created_at: str,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO comments (id, card_id, actor_id, body, kind, reason, created_at)
            VALUES (:id, :card_id, :actor_id, :body, :kind, :reason, :created_at)""",
         id=comment_id,
@@ -51,7 +51,7 @@ def insert_comment(
 
 
 def mark_resolved(tx: Tx, comment_id: str, resolved_at: str, actor_id: str) -> None:
-    tx.run(
+    tx.defer(
         "UPDATE comments SET resolved_at = :resolved_at, resolved_by = :actor_id WHERE id = :id",
         resolved_at=resolved_at,
         actor_id=actor_id,

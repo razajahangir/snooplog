@@ -22,9 +22,9 @@ def acceptance_by_number(tx: Tx, card_id: str, number: int) -> Row | None:
 
 def set_acceptance_done(tx: Tx, item_id: str, done: int, note: str | None = None) -> None:
     if note is None:
-        tx.run("UPDATE acceptance_items SET done = :done WHERE id = :id", done=done, id=item_id)
+        tx.defer("UPDATE acceptance_items SET done = :done WHERE id = :id", done=done, id=item_id)
         return
-    tx.run(
+    tx.defer(
         "UPDATE acceptance_items SET done = :done, note = :note WHERE id = :id",
         done=done,
         note=note,
@@ -48,13 +48,13 @@ def acceptance_ids(tx: Tx, card_id: str) -> list[Row]:
 
 
 def delete_acceptance(tx: Tx, card_id: str) -> None:
-    tx.run("DELETE FROM acceptance_items WHERE card_id = :card_id", card_id=card_id)
+    tx.defer("DELETE FROM acceptance_items WHERE card_id = :card_id", card_id=card_id)
 
 
 def insert_acceptance(
     tx: Tx, item_id: str, card_id: str, text: str, order: int, done: int, note: str | None = None
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO acceptance_items (id, card_id, text, ord, done, note)
            VALUES (:id, :card_id, :text, :order, :done, :note)""",
         id=item_id,

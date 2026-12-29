@@ -46,7 +46,7 @@ def _cursor(tx: Tx, key_id: str) -> tuple[str | None, str | None]:
 
 
 def _save_cursor(tx: Tx, key_id: str, at: str, event_id: str) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO read_cursors (api_key_id, card_id, last_event_at, last_event_id)
            VALUES (:key_id, NULL, :at, :event_id)
            ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE

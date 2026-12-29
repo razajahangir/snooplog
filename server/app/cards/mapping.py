@@ -49,20 +49,28 @@ def replace_labels(tx: Tx, card_id: str, labels: list[Label]) -> None:
 
 
 def replace_acceptance(tx: Tx, card_id: str, items: list[AcceptanceItem]) -> None:
-    from app.db import new_id
-
     mine = {row["id"] for row in acceptance_queries.acceptance_ids(tx, card_id)}
     acceptance_queries.delete_acceptance(tx, card_id)
+    add_acceptance(tx, card_id, items, mine)
+
+
+def add_acceptance(tx: Tx, card_id: str, items: list[AcceptanceItem], mine: set[str]) -> None:
+    from app.db import new_id
+
     for order, item in enumerate(items):
         item_id = item.id if item.id in mine else new_id()  # an id from another card must not be reused
         acceptance_queries.insert_acceptance(tx, item_id, card_id, item.text, order, int(item.done), item.note)
 
 
 def replace_links(tx: Tx, card_id: str, links: list[CardLink]) -> None:
-    from app.db import new_id
-
     mine = {row["id"] for row in queries.link_ids(tx, card_id)}
     queries.delete_links(tx, card_id)
+    add_links(tx, card_id, links, mine)
+
+
+def add_links(tx: Tx, card_id: str, links: list[CardLink], mine: set[str]) -> None:
+    from app.db import new_id
+
     for link in links:
         link_id = link.id if link.id in mine else new_id()
         queries.insert_link(tx, link_id, card_id, link.label, link.url)

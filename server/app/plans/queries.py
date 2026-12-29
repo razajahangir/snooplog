@@ -21,7 +21,7 @@ def latest_plan_markdown(tx: Tx, board_id: str) -> Row | None:
 def insert_plan_version(
     tx: Tx, board_id: str, version: int, author_id: str, hint: str, markdown: str, created_at: str
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO plan_versions (board_id, version, author_id, hint, markdown, created_at)
            VALUES (:board_id, :version, :author_id, :hint, :markdown, :created_at)""",
         board_id=board_id,
@@ -43,7 +43,7 @@ def insert_stack_item(
     catalog_id: str | None,
     why: str | None,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO plan_version_technologies (board_id, version, position, name, category, catalog_id, why)
            VALUES (:board_id, :version, :position, :name, :category, :catalog_id, :why)""",
         board_id=board_id,
@@ -56,12 +56,11 @@ def insert_stack_item(
     )
 
 
-def stack_for_version(tx: Tx, board_id: str, version: int) -> list[Row]:
+def stacks_for_board(tx: Tx, board_id: str) -> list[Row]:
+    """The stack rows of every version, so reading a whole plan takes two queries, not one per version."""
     return tx.all(
-        """SELECT * FROM plan_version_technologies
-           WHERE board_id = :board_id AND version = :version ORDER BY position""",
+        "SELECT * FROM plan_version_technologies WHERE board_id = :board_id ORDER BY version, position",
         board_id=board_id,
-        version=version,
     )
 
 

@@ -2,6 +2,7 @@
 
 One FastAPI app: a REST API under `/api`, an MCP server at `/mcp`, and live board updates over SSE.
 Business rules live in feature folders (`app/cards/`, `app/boards/`, …) and are shared by REST and MCP. Data is in SQLite or Turso (libsql).
+With Turso, every save goes straight to it over HTTP: a request only succeeds once Turso has the change, and the server keeps nothing on disk. Put the Turso database in the region the server runs in, because one save is several round trips.
 
 ## Run
 
@@ -20,6 +21,13 @@ Migrations in `migrations/` are applied on startup. Docker: `docker build -t sno
 ```bash
 uv run pytest
 uv run ruff check . && uv run mypy app tests seed.py
+```
+
+Tests run on a local file and on a fake Turso. To also run them on a real server, as CI does (its tables are dropped):
+
+```bash
+docker run --rm -d -p 127.0.0.1:18080:8080 ghcr.io/tursodatabase/libsql-server:latest
+TURSO_TEST_URL=http://127.0.0.1:18080 uv run pytest
 ```
 
 GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, semgrep, the frontend lint/build, and a Docker build on every push and pull request. A Render deploy runs only when a tag on `main` is pushed and every check has passed. After deploy, the workflow checks that `GET /api/me` returns 401. Render Auto-Deploy stays off.

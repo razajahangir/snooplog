@@ -33,7 +33,7 @@ def record_event(
         id=new_id(), board_id=board_id, card_id=card_id, comment_id=comment_id, actor_id=actor_id,
         type=type, at=now(), summary=summary, reason=reason, detail=detail, version=version,
     )  # fmt: skip
-    tx.run(
+    tx.defer(
         """INSERT INTO events (id, board_id, card_id, comment_id, actor_id, type, at, summary, reason, detail, version)
            VALUES (:id, :board_id, :card_id, :comment_id, :actor_id, :type, :at, :summary, :reason,
                    :detail, :version)""",

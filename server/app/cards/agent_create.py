@@ -4,8 +4,8 @@ from app.boards.models import Label
 from app.cards import queries
 from app.cards.errors import LabelOutOfScope, TooManyCards, UnknownLabel, UnknownModule, UnknownSection
 from app.cards.models import AcceptanceItem, CardCreate, CreateCardsResult, CreatedCard, NewAgentCard
-from app.cards.service import create_card, get_card
-from app.db import Tx
+from app.cards.service import add_card, get_card
+from app.db import Row, Tx
 from app.keys.models import ApiKey
 
 MAX_CARDS_PER_CALL = 25
@@ -19,21 +19,24 @@ def create_cards_for_agent(
         raise TooManyCards(MAX_CARDS_PER_CALL)
     results: list[CreatedCard] = []
     warnings: list[str] = []
+    board_labels = queries.labels_for_board(tx, key.board_id)
     for new in new_cards:
-        created = _create_one_card(tx, key, new, section_ids)
+        created = _create_one_card(tx, key, new, section_ids, board_labels)
         results.append(created)
         if created.warning:
             warnings.append(created.warning)
     return CreateCardsResult(cards=results, warnings=warnings)
 
 
-def _create_one_card(tx: Tx, key: ApiKey, new: NewAgentCard, section_ids: set[str]) -> CreatedCard:
+def _create_one_card(
+    tx: Tx, key: ApiKey, new: NewAgentCard, section_ids: set[str], board_labels: list[Row]
+) -> CreatedCard:
     if new.plan_section_id not in section_ids:
         warning = str(UnknownSection(new.plan_section_id).message)
         return CreatedCard(key="", title=new.title, created=False, warning=warning)
     try:
         module_id = _module_id_by_name(tx, key.board_id, new.module)
-        labels = _labels_for_agent(tx, key, new.labels)
+        labels = _labels_for_agent(key, new.labels, board_labels)
     except (UnknownModule, UnknownLabel, LabelOutOfScope) as error:
         return CreatedCard(key="", title=new.title, created=False, warning=error.message)
     idempotency_key = f"{key.board_id}:{new.plan_section_id}:{new.title.strip().lower()}"
@@ -45,8 +48,8 @@ def _create_one_card(tx: Tx, key: ApiKey, new: NewAgentCard, section_ids: set[st
         title=new.title, description=new.description, module_id=module_id, labels=labels,
         acceptance=[AcceptanceItem(text=text) for text in new.acceptance],
     )  # fmt: skip
-    card = create_card(tx, key.board_id, key.actor_id, data, new.plan_section_id, idempotency_key)
-    return CreatedCard(key=card.key, title=card.title, created=True)
+    _card_id, card_key = add_card(tx, key.board_id, key.actor_id, data, new.plan_section_id, idempotency_key)
+    return CreatedCard(key=card_key, title=new.title, created=True)
 
 
 def _module_id_by_name(tx: Tx, board_id: str, name: str | None) -> str | None:
@@ -59,12 +62,11 @@ def _module_id_by_name(tx: Tx, board_id: str, name: str | None) -> str | None:
     return str(row["id"])
 
 
-def _labels_for_agent(tx: Tx, key: ApiKey, names: list[str] | None) -> list[Label]:
+def _labels_for_agent(key: ApiKey, names: list[str] | None, rows: list[Row]) -> list[Label]:
     """Labels for a new agent card.
 
     Without names the card gets the key's own scope, or it would vanish from the key's view.
     """
-    rows = queries.labels_for_board(tx, key.board_id)
     by_name = {row["name"]: row for row in rows}
     if names is None:
         chosen = [] if key.all_labels else [row for row in rows if row["id"] in key.label_ids]

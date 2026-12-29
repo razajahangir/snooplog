@@ -54,12 +54,22 @@ def create_card(
     tx: Tx, board_id: str, actor_id: str, data: CardCreate, plan_section_id: str | None = None,
     idempotency_key: str | None = None,
 ) -> Card:  # fmt: skip
-    """Create a card. Its key is `prefix-n` from the board's counter, which only goes up."""
+    """Create a card and return it as stored."""
+    card_id, _key = add_card(tx, board_id, actor_id, data, plan_section_id, idempotency_key)
+    return get_card(tx, card_id)
+
+
+def add_card(
+    tx: Tx, board_id: str, actor_id: str, data: CardCreate, plan_section_id: str | None = None,
+    idempotency_key: str | None = None,
+) -> tuple[str, str]:  # fmt: skip
+    """Store a new card and return its id and key. The key is `prefix-n` from the board's counter, which only
+    goes up."""
     _validate_create(data)
     board = queries.board_counter(tx, board_id)
     if board is None:
         raise BoardMissing()
-    if queries.card_count(tx, board_id) >= MAX_CARDS_PER_BOARD:
+    if board["card_count"] >= MAX_CARDS_PER_BOARD:
         raise TooManyCardsOnBoard(MAX_CARDS_PER_BOARD)
     if data.branch:
         check_branch_name(data.branch)
@@ -78,10 +88,10 @@ def create_card(
         plan_section_id, idempotency_key, position, now(),
     )
     mapping.replace_labels(tx, card_id, data.labels)
-    mapping.replace_acceptance(tx, card_id, data.acceptance)
-    mapping.replace_links(tx, card_id, data.links)
+    mapping.add_acceptance(tx, card_id, data.acceptance, mine=set())
+    mapping.add_links(tx, card_id, data.links, mine=set())
     record_event(tx, board_id, actor_id, "card_created", f"created {key} {data.title}", card_id=card_id)
-    return get_card(tx, card_id)
+    return card_id, key
 
 
 def actor_kind(tx: Tx, actor_id: str) -> str:
@@ -258,6 +268,9 @@ def _check_module(tx: Tx, board_id: str, module_id: str | None) -> None:
 
 
 def _check_labels(tx: Tx, board_id: str, labels: list[Label]) -> None:
+    if not labels:
+        return
+    on_board = {row["id"] for row in queries.labels_for_board(tx, board_id)}
     for label in labels:
-        if queries.label_on_board(tx, label.id, board_id) is None:
+        if label.id not in on_board:
             raise BadCardLabel(label.name)
