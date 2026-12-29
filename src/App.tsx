@@ -12,6 +12,7 @@ import { BoardSettingsPage } from './features/settings/BoardSettingsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { TrailPage } from './features/trail/TrailPage'
 import { SignIn } from './features/auth/SignIn'
+import { PrivacyPage } from './features/account/PrivacyPage'
 import { useApp } from './store/app'
 
 function Boot() {
@@ -60,7 +61,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <Boot />
+        <Routes>
+          {/* Public: it must open without signing in, and while the server is down. */}
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="*" element={<Boot />} />
+        </Routes>
       </BrowserRouter>
     </MotionConfig>
   )

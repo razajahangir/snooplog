@@ -25,6 +25,11 @@ export function signInAsDev() {
   window.location.href = '/api/auth/dev-login'
 }
 
+/** Deletes the signed-in user and everything they own. */
+export function deleteAccountRequest() {
+  return api.delete('/me')
+}
+
 export function signOutRequest() {
   return api.post<void>('/auth/logout')
 }

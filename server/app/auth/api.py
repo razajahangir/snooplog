@@ -63,6 +63,10 @@ def _set_session_cookie(response: Response, settings: Settings, cookie: str) -> 
     )
 
 
+def clear_session_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(COOKIE_NAME, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
+
+
 @router.get("/api/auth/login")
 async def login(request: Request) -> Response:
     """Send the browser to Google."""
@@ -119,9 +123,7 @@ def logout(request: Request, response: Response, tx: Transaction) -> None:
     settings: Settings = request.app.state.settings
     user = load_user(tx, request)
     service.logout_user(tx, user.id)
-    response.delete_cookie(
-        COOKIE_NAME, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
-    )
+    clear_session_cookie(response, settings)
 
 
 @router.get("/api/me")
