@@ -140,14 +140,16 @@ jobs:
           esac
           curl --fail --silent --show-error --request POST \
             "${DEPLOY_HOOK_URL}${separator}ref=${COMMIT_SHA}"
-      - name: Check the API answers
+      - name: Wait until the new version is live and its database works
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            code=$(curl --silent --output /dev/null --write-out '%{http_code}' https://api.snooplog.dev/api/me || true)
-            if [ "$code" = "401" ]; then
+          for attempt in $(seq 40); do
+            health=$(curl --fail --silent --max-time 90 https://api.snooplog.dev/api/health || true)
+            if [ "$(echo "$health" | jq --raw-output '.commit // empty' 2>/dev/null)" = "$COMMIT_SHA" ]; then
               exit 0
             fi
             sleep 15
           done
-          echo "api.snooplog.dev/api/me did not return 401"
+          echo "api.snooplog.dev/api/health did not report a healthy $COMMIT_SHA. Last answer: $health"
           exit 1

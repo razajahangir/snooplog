@@ -30,7 +30,7 @@ docker run --rm -d -p 127.0.0.1:18080:8080 ghcr.io/tursodatabase/libsql-server:l
 TURSO_TEST_URL=http://127.0.0.1:18080 uv run pytest
 ```
 
-GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, semgrep, the frontend lint/build, and a Docker build on every push and pull request. A Render deploy runs only when a tag on `main` is pushed and every check has passed. After deploy, the workflow checks that `GET /api/me` returns 401. Render Auto-Deploy stays off.
+GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, semgrep, the frontend lint/build, and a Docker build on every push and pull request. A Render deploy runs only when a tag on `main` is pushed and every check has passed. After deploy, the workflow waits until `GET /api/health` is 200 and reports the new commit. Render Auto-Deploy stays off.
 
 ## Deploy
 
@@ -40,6 +40,12 @@ GitHub Actions runs ruff, pytest, mypy, pip-audit, gitleaks, semgrep, the fronte
 4. Push a tag. After the checks pass, the workflow asks Render to deploy that commit.
 
 The first boot fails until `SECRET_KEY` is set. With `COOKIE_SECURE=true` it must be at least 32 random characters.
+
+## Monitoring
+
+`GET /api/health` needs no sign-in. It answers 200 when the database works and 503 when it does not. Point an uptime check at `https://app.snooplog.dev/api/health` with a timeout of at least 90 seconds, because a sleeping free Render service takes about a minute to wake. It sleeps after 15 idle minutes, so a check every 10 minutes keeps it awake.
+
+Unexpected errors go to Sentry when `SENTRY_DSN` is set here and `VITE_SENTRY_DSN` is set in the Cloudflare build. No personal data, request content or variables are sent (`app/error_reporting.py`, `src/lib/errorReporting.ts`).
 
 ## Connect an agent
 

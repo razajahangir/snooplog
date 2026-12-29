@@ -24,7 +24,10 @@ from app.client_ip import client_ip
 from app.comments.api import router as comments_router
 from app.config import Settings, load_settings
 from app.db import Database
+from app.error_reporting import start_error_reporting
 from app.errors import AppError
+from app.health.api import router as health_router
+from app.health.service import DatabaseCheck
 from app.keys.api import router as keys_router
 from app.limits import MAX_BODY_BYTES
 from app.mcp.server import create_mcp
@@ -91,6 +94,7 @@ def _disconnected_response() -> JSONResponse:
 def create_app() -> FastAPI:
     """Build the app. Settings come from environment variables."""
     settings = load_settings()
+    start_error_reporting(settings)
     mcp_holder: dict[str, FastMCP] = {}
 
     @asynccontextmanager
@@ -125,6 +129,7 @@ def create_app() -> FastAPI:
 def _attach_state(app: FastAPI, settings: Settings) -> None:
     app.state.settings = settings
     app.state.db = Database(settings)  # opens the database and applies any new migrations
+    app.state.database_check = DatabaseCheck(app.state.db)
     app.state.oauth = build_oauth(settings)
     app.state.limiter = RateLimiter()
 
@@ -229,6 +234,7 @@ def _add_exception_handlers(app: FastAPI) -> None:
 def _include_routers(app: FastAPI) -> None:
     app.include_router(auth_router)
     for router in (
-        boards_router, cards_router, comments_router, plans_router, keys_router, rule_sets_router, stream_router
+        boards_router, cards_router, comments_router, plans_router, keys_router, rule_sets_router, stream_router,
+        health_router,
     ):
         app.include_router(router)
