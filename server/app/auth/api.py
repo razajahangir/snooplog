@@ -25,7 +25,8 @@ def get_tx(request: Request) -> Iterator[Tx]:
         yield tx
 
 
-Transaction = Annotated[Tx, Depends(get_tx)]
+# scope="function" commits before the response goes out. The default commits after it, so a failed save looked saved.
+Transaction = Annotated[Tx, Depends(get_tx, scope="function")]
 
 
 def load_user(tx: Tx, request: Request) -> User:

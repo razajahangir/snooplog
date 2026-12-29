@@ -1,4 +1,10 @@
-"""Prune removes only expired sessions and day-old idempotency keys."""
+"""Pruning old rows, and commits that fail."""
+
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
 
 from app.db import Database
 from tests.conftest import World
@@ -18,3 +24,31 @@ def test_prune_removes_only_expired_rows(db: Database, world: World) -> None:
         assert live is not None  # the live one
         assert tx.one("SELECT 1 AS present FROM idempotency_keys WHERE key = 'old'") is None
         assert tx.one("SELECT 1 AS present FROM idempotency_keys WHERE key = 'new'") is not None
+
+
+@pytest.mark.anyio
+async def test_failed_commit_is_never_reported_as_saved(
+    app: FastAPI, db: Database, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class CommitFails:
+        """The real connection, except that commit raises."""
+
+        def __init__(self, connection: Any) -> None:
+            self._connection = connection
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._connection, name)
+
+        def commit(self) -> None:
+            raise RuntimeError("commit failed")
+
+    monkeypatch.setattr(db, "_conn", CommitFails(db._conn))
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test", cookies={"sl_session": world.cookie}
+    ) as client:
+        response = await client.patch(f"/api/cards/{world.card_ids[0]}", json={"title": "Not saved"})
+    assert response.status_code == 500
+    with db.read_transaction() as tx:
+        row = tx.one("SELECT title FROM cards WHERE id = :id", id=world.card_ids[0])
+    assert row == {"title": "First card"}
