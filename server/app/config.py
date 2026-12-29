@@ -34,6 +34,8 @@ class Settings:
     cookie_secure: bool
     session_days: int
     allowed_hosts: tuple[str, ...]  # extra hostnames /mcp accepts (your domain), besides localhost
+    sentry_dsn: str  # where errors are reported; empty turns reporting off
+    commit: str  # the running git commit, set by Render
     dev_login: bool  # lets anyone sign in as a local test user: never turn this on in production
 
 
@@ -56,6 +58,8 @@ def load_settings() -> Settings:
         cookie_secure=cookie_secure,
         session_days=int(os.environ.get("SESSION_DAYS", "30")),
         allowed_hosts=_allowed_hosts(cookie_secure),
+        sentry_dsn=os.environ.get("SENTRY_DSN", ""),
+        commit=os.environ.get("RENDER_GIT_COMMIT", "unknown"),
         dev_login=os.environ.get("DEV_LOGIN", "false").lower() == "true",
     )
 

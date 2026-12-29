@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { reportError } from '../lib/errorReporting'
 
 type Props = {
   /** Where this boundary sits, shown in the message ("the plan editor"). */
@@ -20,6 +21,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 
   componentDidCatch(error: Error) {
     console.error(error)
+    reportError(error)
   }
 
   render() {

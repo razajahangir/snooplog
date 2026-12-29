@@ -53,6 +53,7 @@ def app(database_url: str, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("DATABASE_AUTH_TOKEN", "")
     monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("SENTRY_DSN", "")
     monkeypatch.setenv("ALLOWED_HOSTS", "test")  # the test client calls http://test
     return create_app()
 

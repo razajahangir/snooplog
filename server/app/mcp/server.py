@@ -21,6 +21,7 @@ from app.boards.errors import BoardArchived
 from app.boards.service import board_is_archived
 from app.client_ip import client_ip
 from app.db import Tx
+from app.error_reporting import report_error
 from app.errors import AppError, RateLimited
 from app.keys.models import ApiKey
 from app.keys.service import notifications_for, touch_key
@@ -83,7 +84,13 @@ def _with_notifications(app: FastAPI, fn: Callable[..., Any]) -> Callable[..., A
         request = context.request_context.request
         authorization = request.headers.get("authorization") if request else None
         ip = client_ip(request) if request else "unknown"
-        data, (notifications, changes) = await run_in_threadpool(_run_tool, app, fn, arguments, authorization, ip)
+        try:
+            data, (notifications, changes) = await run_in_threadpool(_run_tool, app, fn, arguments, authorization, ip)
+        except AppError:
+            raise
+        except Exception as error:  # FastMCP turns this into a normal reply, so nothing else would report it
+            report_error(error)
+            raise
         return _reply(data, notifications, changes)
 
     # FastMCP builds the tool's input schema from this signature: hide `tx` and `agent` from agents,
