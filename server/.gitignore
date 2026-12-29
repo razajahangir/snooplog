@@ -4,3 +4,6 @@ __pycache__/
 *.db
 .*_cache/
 *.db-*
+
+# Database backups hold email addresses
+snooplog-*.db.gz

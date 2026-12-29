@@ -20,7 +20,7 @@ Migrations in `migrations/` are applied on startup. Docker: `docker build -t sno
 
 ```bash
 uv run pytest
-uv run ruff check . && uv run mypy app tests seed.py
+uv run ruff check . && uv run mypy app tests scripts seed.py
 ```
 
 Tests run on a local file and on a fake Turso. To also run them on a real server, as CI does (its tables are dropped):
@@ -46,6 +46,10 @@ The first boot fails until `SECRET_KEY` is set. With `COOKIE_SECURE=true` it mus
 `GET /api/health` needs no sign-in. It answers 200 when the database works and 503 when it does not. Point an uptime check at `https://app.snooplog.dev/api/health` with a timeout of at least 90 seconds, because a sleeping free Render service takes about a minute to wake. It sleeps after 15 idle minutes, so a check every 10 minutes keeps it awake.
 
 Unexpected errors go to Sentry when `SENTRY_DSN` is set here and `VITE_SENTRY_DSN` is set in the Cloudflare build. No personal data, request content or variables are sent (`app/error_reporting.py`, `src/lib/errorReporting.ts`).
+
+## Backups
+
+`scripts/turso_backup.py` makes a checked copy of the Turso database and restores it into a new one. See [`docs/restore.md`](../docs/restore.md).
 
 ## Connect an agent
 
