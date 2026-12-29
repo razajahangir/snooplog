@@ -2,7 +2,7 @@
 
 from app.cards import acceptance_queries, mapping, queries
 from app.cards.claims import claim_card, release_card
-from app.cards.dependencies import is_blocked
+from app.cards.dependencies import blocked_ids, is_blocked
 from app.cards.errors import (
     AcceptanceNotFound,
     CardNotVisible,
@@ -53,6 +53,7 @@ def list_cards_for_agent(
         tx, key.board_id, status, max(1, min(limit, 100)), int(key.all_labels), key.id,
         include_marked=int(include_marked),
     )
+    waiting = blocked_ids(tx, [row["id"] for row in rows])
     items: list[AgentCardListItem] = []
     for card in mapping.cards_from_rows(tx, rows):
         items.append(
@@ -60,8 +61,8 @@ def list_cards_for_agent(
                 key=card.key,
                 title=card.title,
                 status=card.lane_id,
-                checks=acceptance_queries.acceptance_progress(tx, card.id),
-                blocked_by_dependencies=is_blocked(tx, card.id),
+                checks=f"{sum(item.done for item in card.acceptance)} of {len(card.acceptance)}",
+                blocked_by_dependencies=card.id in waiting,
                 later=card.later,
                 owner_task=card.owner_task,
             )

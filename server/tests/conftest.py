@@ -3,6 +3,7 @@
 (An extra file beyond the planned layout: pytest only shares fixtures between test files through conftest.py.)
 """
 
+import os
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,13 @@ from app.keys import service as keys
 from app.keys.models import ApiKey
 from app.main import create_app
 from app.plans import service as plans
+from tests.fake_turso import FakeTurso
+from tests.turso_server import delete_everything
+
+# Every test that uses the app runs on a local file and on a fake Turso. With TURSO_TEST_URL set (CI does this),
+# also on that server. Use a throwaway one: its tables are dropped before each test.
+TURSO_TEST_URL = os.environ.pop("TURSO_TEST_URL", "")
+BACKENDS = ["file", "fake_turso", *(["turso_server"] if TURSO_TEST_URL else [])]
 
 
 @pytest.fixture
@@ -27,11 +35,23 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture(params=BACKENDS)
+def database_url(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    if request.param == "fake_turso":
+        monkeypatch.setattr("app.turso_http.create_http_client", FakeTurso(tmp_path / "turso.db").http_client)
+        return "libsql://fake.turso.test"
+    if request.param == "turso_server":
+        delete_everything(TURSO_TEST_URL)
+        return TURSO_TEST_URL
+    return f"file:{tmp_path / 'test.db'}"
+
+
 @pytest.fixture
-def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
+def app(database_url: str, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     """The whole app on a throwaway database. Its MCP transport is not running; see `running_app`."""
     monkeypatch.setenv("SECRET_KEY", "test-secret")
-    monkeypatch.setenv("DATABASE_URL", f"file:{tmp_path / 'test.db'}")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("DATABASE_AUTH_TOKEN", "")
     monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("ALLOWED_HOSTS", "test")  # the test client calls http://test
     return create_app()

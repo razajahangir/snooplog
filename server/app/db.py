@@ -1,13 +1,13 @@
 """Database connection, transactions and the migration runner.
 
-The libSQL client is synchronous and only takes positional parameters. This file hides both:
-SQL elsewhere is written with plain `:named` parameters and run through `Tx`. One lock means one
-transaction at a time, which matches SQLite's single writer and keeps `claim_card` simple.
+A local file uses the libSQL client. Turso is written to directly over HTTP (`turso_http.py`), so a save has
+only worked once Turso has it. SQL elsewhere is written with plain `:named` parameters and run through `Tx`.
+One lock means one write at a time, which matches SQLite's single writer and keeps `claim_card` simple.
 """
 
-import logging
 import re
 import secrets
+import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -19,8 +19,8 @@ from typing import Any
 import libsql
 
 from app.config import Settings
+from app.turso_http import TursoClient, TursoTransaction
 
-log = logging.getLogger("snooplog.db")
 Row = dict[str, Any]
 
 MIGRATIONS_DIR = Path(__file__).parent.parent / "migrations"
@@ -29,7 +29,16 @@ NAMED_PARAM = re.compile(r"(?<![:\w]):([a-z_][a-z0-9_]*)")
 
 def new_id() -> str:
     """A UUIDv7: a millisecond timestamp then random bits, so ids sort by creation time."""
-    value = (int(time.time() * 1000) << 80) | secrets.randbits(80)
+    return _uuid7(time.time(), secrets.randbits(80))
+
+
+def lowest_id_at(unix_seconds: float) -> str:
+    """Sorts before every id made at or after this time."""
+    return _uuid7(unix_seconds, 0)
+
+
+def _uuid7(unix_seconds: float, random_bits: int) -> str:
+    value = (int(unix_seconds * 1000) << 80) | random_bits
     value = (value & ~(0xF << 76)) | (0x7 << 76)  # version 7
     value = (value & ~(0x3 << 62)) | (0x2 << 62)  # RFC 4122 variant
     hex_id = f"{value:032x}"
@@ -69,6 +78,17 @@ class Tx:
         columns = [column[0] for column in cursor.description]
         return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
+    def all_in_pages(self, page_size: int, sql: str, **params: Any) -> list[Row]:
+        """Like `all`, for lists that can get big. Turso refuses to send more than 10 MB in one answer, so choose
+        a page size whose largest possible rows stay below that. The query needs an ORDER BY without ties."""
+        rows: list[Row] = []
+        while True:
+            page = self.all(f"{sql} LIMIT :page_size OFFSET :page_start", page_size=page_size,
+                            page_start=len(rows), **params)
+            rows += page
+            if len(page) < page_size:
+                return rows
+
     def one(self, sql: str, **params: Any) -> Row | None:
         """Run a SELECT and return the first row, or None."""
         rows = self.all(sql, **params)
@@ -76,10 +96,23 @@ class Tx:
 
     def run(self, sql: str, **params: Any) -> int:
         """Run an INSERT/UPDATE/DELETE and return how many rows it changed."""
-        if self._read_only:
-            raise RuntimeError("This transaction is read-only.")
+        self._require_writable()
         text, values = _to_positional(sql, params)
         return int(self._conn.execute(text, values).rowcount)
+
+    def defer(self, sql: str, **params: Any) -> None:
+        """Like `run`, for writes whose row count nobody needs. Turso gets them with the next read or the
+        commit, which saves a network round trip each. A constraint error therefore also shows up then."""
+        self._require_writable()
+        text, values = _to_positional(sql, params)
+        if isinstance(self._conn, TursoTransaction):
+            self._conn.defer(text, values)
+        else:
+            self._conn.execute(text, values)
+
+    def _require_writable(self) -> None:
+        if self._read_only:
+            raise RuntimeError("This transaction is read-only.")
 
     def after_commit(self, action: Callable[[], None]) -> None:
         """Run `action` only once the transaction has committed (used to publish SSE events)."""
@@ -87,73 +120,48 @@ class Tx:
 
 
 class Database:
-    """Owns the one connection and hands out transactions."""
+    """Hands out transactions, on Turso or on a local SQLite file."""
 
     def __init__(self, settings: Settings) -> None:
         self._lock = threading.Lock()
-        self._conn = _connect(settings)
-        self._remote = _is_remote(settings)
-        self._migrate()
-        self._push_now = threading.Event()
-        self._closing = threading.Event()
-        self._sync_thread: threading.Thread | None = None
-        if self._remote:
-            self._conn.sync()  # push the migrations
-            self._sync_thread = threading.Thread(target=self._sync_loop, name="turso-sync", daemon=True)
-            self._sync_thread.start()
-        # Reads use their own connection to the local copy of the database, so they never wait for a write.
-        # A write to Turso can take seconds (every statement is a network round trip) and holds `_lock`.
         self._read_lock = threading.Lock()
-        self._read_conn = _connect_reader(settings)
+        self._turso: TursoClient | None = None
+        self._conn: Any = None
+        self._read_conn: Any = None
+        if _is_remote(settings):
+            self._turso = TursoClient(settings.database_url, settings.database_auth_token)
+        else:
+            self._conn = _connect_file(settings.database_url)
+        self._migrate()
+        if self._turso is None:
+            # Reads use their own connection, so they never wait for a write.
+            self._read_conn = _connect_file_reader(settings.database_url)
 
     @contextmanager
     def transaction(self) -> Iterator[Tx]:
         """Commit when the block ends, roll back if it raises."""
         with self._lock:
-            tx = Tx(self._conn)
+            conn = self._turso.begin() if self._turso else self._conn
+            tx = Tx(conn)
             try:
                 yield tx
-                self._conn.commit()  # a local write: fast. The copy in Turso is updated in the background.
+                conn.commit()
             except BaseException:
-                self._conn.rollback()
+                conn.rollback()
                 raise
-        self._push_now.set()
         for action in tx._after_commit:
             action()
-
-    def prune(self) -> None:
-        """Delete what can never be used again: expired sessions and day-old idempotency keys."""
-        with self.transaction() as tx:
-            tx.run("DELETE FROM sessions WHERE expires_at < :n", n=now())
-            tx.run("DELETE FROM idempotency_keys WHERE created_at < :c", c=now(plus_days=-1))
-
-    def _sync_loop(self) -> None:
-        """Push local writes to Turso shortly after they happen, and pull other changes once a minute."""
-        while not self._closing.is_set():
-            self._push_now.wait(timeout=60)
-            if self._closing.is_set():
-                break
-            self._push_now.clear()
-            time.sleep(0.3)  # let a burst of writes finish, then send them together
-            try:
-                with self._lock:
-                    self._conn.sync()
-            except Exception as error:  # the next write or the next minute tries again
-                log.warning("Turso sync failed, will retry: %s", error)
-
-    def close(self) -> None:
-        """Send anything not yet in Turso before the process exits."""
-        self._closing.set()
-        self._push_now.set()
-        if self._sync_thread:
-            self._sync_thread.join(timeout=5)
-        if self._remote:
-            with self._lock:
-                self._conn.sync()
 
     @contextmanager
     def read_transaction(self) -> Iterator[Tx]:
         """A read-only view for GET requests. Sees every write that has already committed."""
+        if self._turso is not None:  # each read has its own connection, so there is nothing to lock
+            conn = self._turso.begin(read_only=True)
+            try:
+                yield Tx(conn, read_only=True)
+            finally:
+                conn.rollback()
+            return
         if self._read_conn is None:  # an in-memory database cannot be opened twice
             with self.transaction() as tx:
                 yield tx
@@ -164,70 +172,81 @@ class Database:
             finally:
                 self._read_conn.rollback()  # end the read snapshot so the next read sees new writes
 
+    def prune(self) -> None:
+        """Delete what can never be used again: expired sessions and day-old idempotency keys."""
+        with self.transaction() as tx:
+            tx.defer("DELETE FROM sessions WHERE expires_at < :n", n=now())
+            tx.defer("DELETE FROM idempotency_keys WHERE created_at < :c", c=now(plus_days=-1))
+
+    def close(self) -> None:
+        """Every save is already committed, so this only closes connections."""
+        if self._turso is not None:
+            self._turso.close()
+
     def _migrate(self) -> None:
-        """Apply migrations/NNN_*.sql files that have not run yet, in order."""
-        self._conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT)")
-        done = {row[0] for row in self._conn.execute("SELECT name FROM schema_migrations").fetchall()}
+        """Apply migrations/NNN_*.sql files that have not run yet, in order. Each one applies fully or not at all."""
+        with self.transaction() as tx:
+            tx.run("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT)")
+            done = {row["name"] for row in tx.all("SELECT name FROM schema_migrations")}
         for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-            if path.name in done:
-                continue
-            self._conn.executescript(path.read_text())
-            self._conn.execute("INSERT INTO schema_migrations VALUES (?1, ?2)", [path.name, now()])
-            self._conn.commit()
+            if path.name not in done:
+                self._apply_migration(path)
         self._seed_board_rules()
 
     def _seed_board_rules(self) -> None:
-        """Boards with no rule set get the canned text. Custom text keeps a one-time prepend."""
-        cols = {row[1] for row in self._conn.execute("PRAGMA table_info(boards)").fetchall()}
-        if "rule_set" not in cols:
-            return
-        from app.rule_sets.upgrade import upgraded_markdown
+        with self.transaction() as tx:
+            _refresh_board_rules(tx)
 
-        changed = False
-        for row in self._conn.execute("SELECT id, rule_set FROM boards").fetchall():
-            current = row[1] or ""
-            new = upgraded_markdown(current)
-            if new == current:
-                continue
-            self._conn.execute(
-                "UPDATE boards SET rule_set = ?, rule_set_version = COALESCE(rule_set_version, 1) + 1 WHERE id = ?",
-                [new, row[0]],
+    def _apply_migration(self, path: Path) -> None:
+        with self.transaction() as tx:
+            if self._turso is None:
+                self._conn.execute("BEGIN")  # the libSQL client would otherwise commit each CREATE on its own
+            for statement in _split_statements(path.read_text(encoding="utf-8")):
+                tx.defer(statement)
+            tx.defer("INSERT INTO schema_migrations VALUES (:name, :applied_at)", name=path.name, applied_at=now())
+
+
+def _split_statements(script: str) -> list[str]:
+    """Split a migration at the semicolons that end a statement, not those inside comments or strings."""
+    statements: list[str] = []
+    pending = ""
+    for piece in re.split(r"(?<=;)", script):
+        pending += piece
+        if sqlite3.complete_statement(pending):
+            statements.append(pending.strip())
+            pending = ""
+    return statements
+
+
+def _refresh_board_rules(tx: Tx) -> None:
+    """Boards with no rule set get the canned text. Custom text keeps a one-time prepend."""
+    from app.rule_sets.upgrade import upgraded_markdown
+
+    for row in tx.all("SELECT id, rule_set FROM boards"):
+        current = row["rule_set"] or ""
+        new = upgraded_markdown(current)
+        if new != current:
+            tx.defer(
+                """UPDATE boards SET rule_set = :new, rule_set_version = COALESCE(rule_set_version, 1) + 1
+                   WHERE id = :id""",
+                new=new,
+                id=row["id"],
             )
-            changed = True
-        if changed:
-            self._conn.commit()
 
 
 def _is_remote(settings: Settings) -> bool:
-    return settings.database_url.startswith(("libsql://", "https://", "wss://"))
+    return settings.database_url.startswith(("libsql://", "https://", "http://", "wss://"))
 
 
-def _connect_reader(settings: Settings) -> Any | None:
-    """A second connection used only for reads: the Turso replica file, or the same SQLite file."""
-    url = settings.database_url
-    if url.startswith(("libsql://", "https://", "wss://")):
-        return libsql.connect(settings.replica_path)
+def _connect_file(url: str) -> Any:
     path = url.removeprefix("file:")
-    return None if path == ":memory:" else libsql.connect(path)
-
-
-def _connect(settings: Settings) -> Any:
-    """Open Turso as a local database that syncs with it, or a plain local SQLite file.
-
-    `offline=True` makes writes land in the local file at once; `Database` pushes them to Turso in the
-    background. Without it, every statement of a write is a network round trip, and the libSQL client holds
-    Python's GIL while it waits, which freezes the whole server for seconds per write.
-    """
-    url = settings.database_url
-    if url.startswith(("libsql://", "https://", "wss://")):
-        conn = libsql.connect(
-            settings.replica_path, sync_url=url, auth_token=settings.database_auth_token, offline=True
-        )
-        conn.sync()  # pull what is already in Turso
-    else:
-        path = url.removeprefix("file:")
-        conn = libsql.connect(path)
-        if path != ":memory:":
-            conn.execute("PRAGMA journal_mode=WAL")  # readers never block the single writer
+    conn = libsql.connect(path)
+    if path != ":memory:":
+        conn.execute("PRAGMA journal_mode=WAL")  # readers never block the single writer
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
+
+
+def _connect_file_reader(url: str) -> Any | None:
+    path = url.removeprefix("file:")
+    return None if path == ":memory:" else libsql.connect(path)

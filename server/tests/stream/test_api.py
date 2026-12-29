@@ -2,14 +2,16 @@
 
 import asyncio
 import threading
+import time
 
 import pytest
 from fastapi import FastAPI
 from starlette.requests import Request
 
 from app.auth import service as auth
-from app.db import Database
+from app.db import Database, lowest_id_at
 from app.stream.api import stream_board
+from app.stream.service import newest_events
 from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -77,3 +79,10 @@ async def test_stream_closes_after_logout(
     with db.transaction() as tx:
         auth.logout_user(tx, world.user_id)
     await asyncio.wait_for(pending, timeout=2)
+
+
+def test_polling_finds_only_events_after_the_given_id(db: Database, world: World) -> None:
+    everything = newest_events(db, world.board_id, "")
+    assert len(everything) > 1
+    assert newest_events(db, world.board_id, everything[0].id) == everything[1:]
+    assert newest_events(db, world.board_id, lowest_id_at(time.time() + 60)) == []

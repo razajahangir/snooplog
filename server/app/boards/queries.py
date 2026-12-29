@@ -12,7 +12,8 @@ def board_for_owner(tx: Tx, board_id: str, user_id: str) -> Row | None:
 
 
 def boards_for_owner(tx: Tx, user_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM boards WHERE owner_id = :user_id ORDER BY created_at", user_id=user_id)
+    # A background image can be 2 MB.
+    return tx.all_in_pages(4, "SELECT * FROM boards WHERE owner_id = :user_id ORDER BY created_at, id", user_id=user_id)
 
 
 def board_count_for_owner(tx: Tx, user_id: str) -> int:
@@ -30,7 +31,7 @@ def insert_board(
     created_at: str,
     rule_set: str,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO boards (id, name, key_prefix, background, theme_id, owner_id, created_at, rule_set)
            VALUES (:id, :name, :prefix, :background, 'paper-mint', :owner_id, :created_at, :rule_set)""",
         id=board_id,
@@ -44,7 +45,7 @@ def insert_board(
 
 
 def insert_label(tx: Tx, label_id: str, board_id: str, name: str, color: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO labels (id, board_id, name, color) VALUES (:id, :board_id, :name, :color)",
         id=label_id,
         board_id=board_id,
@@ -54,7 +55,7 @@ def insert_label(tx: Tx, label_id: str, board_id: str, name: str, color: str) ->
 
 
 def set_archived_at(tx: Tx, board_id: str, archived_at: str | None) -> None:
-    tx.run("UPDATE boards SET archived_at = :archived_at WHERE id = :id", archived_at=archived_at, id=board_id)
+    tx.defer("UPDATE boards SET archived_at = :archived_at WHERE id = :id", archived_at=archived_at, id=board_id)
 
 
 def agent_actor_ids(tx: Tx, board_id: str) -> list[Row]:
@@ -62,19 +63,27 @@ def agent_actor_ids(tx: Tx, board_id: str) -> list[Row]:
 
 
 def delete_board_row(tx: Tx, board_id: str) -> None:
-    tx.run("DELETE FROM boards WHERE id = :id", id=board_id)
+    tx.defer("DELETE FROM boards WHERE id = :id", id=board_id)
 
 
 def delete_agent_actor(tx: Tx, actor_id: str) -> None:
-    tx.run("DELETE FROM actors WHERE id = :id AND kind = 'agent'", id=actor_id)
+    tx.defer("DELETE FROM actors WHERE id = :id AND kind = 'agent'", id=actor_id)
 
 
 def update_board_column(tx: Tx, board_id: str, field: str, value: object) -> None:
-    tx.run(f"UPDATE boards SET {field} = :value WHERE id = :id", value=value, id=board_id)  # field from allowlist
+    tx.defer(f"UPDATE boards SET {field} = :value WHERE id = :id", value=value, id=board_id)  # field from allowlist
 
 
 def labels_for_board(tx: Tx, board_id: str) -> list[Row]:
     return tx.all("SELECT * FROM labels WHERE board_id = :board_id ORDER BY name", board_id=board_id)
+
+
+def labels_for_owner(tx: Tx, user_id: str) -> list[Row]:
+    return tx.all(
+        """SELECT labels.* FROM labels JOIN boards ON boards.id = labels.board_id
+           WHERE boards.owner_id = :user_id ORDER BY labels.name""",
+        user_id=user_id,
+    )
 
 
 def modules_for_board(tx: Tx, board_id: str) -> list[Row]:
@@ -94,7 +103,7 @@ def module_count(tx: Tx, board_id: str) -> Row | None:
 
 
 def insert_module(tx: Tx, module_id: str, board_id: str, name: str, color: str, order: int) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO modules (id, board_id, name, color, ord) VALUES (:id, :board_id, :name, :color, :order)",
         id=module_id,
         board_id=board_id,
@@ -114,11 +123,13 @@ def module_for_owner(tx: Tx, module_id: str, user_id: str) -> Row | None:
 
 
 def delete_module_row(tx: Tx, module_id: str) -> None:
-    tx.run("DELETE FROM modules WHERE id = :id", id=module_id)
+    tx.defer("DELETE FROM modules WHERE id = :id", id=module_id)
 
 
 def events_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM events WHERE board_id = :board_id ORDER BY at DESC", board_id=board_id)
+    return tx.all_in_pages(
+        1000, "SELECT * FROM events WHERE board_id = :board_id ORDER BY at DESC, id DESC", board_id=board_id
+    )
 
 
 def actors_for_owner(tx: Tx, user_id: str) -> list[Row]:
@@ -139,11 +150,11 @@ def label_ids_for_board(tx: Tx, board_id: str) -> list[Row]:
 
 
 def delete_label(tx: Tx, label_id: str, board_id: str) -> None:
-    tx.run("DELETE FROM labels WHERE id = :id AND board_id = :board_id", id=label_id, board_id=board_id)
+    tx.defer("DELETE FROM labels WHERE id = :id AND board_id = :board_id", id=label_id, board_id=board_id)
 
 
 def update_label(tx: Tx, label_id: str, board_id: str, name: str, color: str) -> None:
-    tx.run(
+    tx.defer(
         "UPDATE labels SET name = :name, color = :color WHERE id = :id AND board_id = :board_id",
         name=name,
         color=color,
@@ -171,7 +182,7 @@ def idempotency_resource(tx: Tx, user_id: str, key: str) -> Row | None:
 
 
 def set_idempotency_resource(tx: Tx, user_id: str, key: str, resource_id: str) -> None:
-    tx.run(
+    tx.defer(
         "UPDATE idempotency_keys SET resource_id = :resource_id WHERE user_id = :user_id AND key = :key",
         resource_id=resource_id,
         user_id=user_id,

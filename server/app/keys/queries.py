@@ -4,7 +4,7 @@ from app.db import Row, Tx
 
 
 def insert_agent_actor(tx: Tx, actor_id: str, name: str, initials: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO actors (id, name, kind, initials) VALUES (:id, :name, 'agent', :initials)",
         id=actor_id,
         name=name,
@@ -23,7 +23,7 @@ def insert_key(
     all_labels: int,
     created_at: str,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO api_keys (id, board_id, actor_id, name, key_hash, last4, all_labels, created_at)
            VALUES (:id, :board_id, :actor_id, :name, :hash, :last4, :all_labels, :created_at)""",
         id=key_id,
@@ -72,27 +72,36 @@ def keys_for_owner(tx: Tx, user_id: str) -> list[Row]:
 
 
 def set_revoked_at(tx: Tx, key_id: str, revoked_at: str) -> None:
-    tx.run("UPDATE api_keys SET revoked_at = :revoked_at WHERE id = :id", revoked_at=revoked_at, id=key_id)
+    tx.defer("UPDATE api_keys SET revoked_at = :revoked_at WHERE id = :id", revoked_at=revoked_at, id=key_id)
 
 
 def set_all_labels(tx: Tx, key_id: str, all_labels: int) -> None:
-    tx.run("UPDATE api_keys SET all_labels = :all_labels WHERE id = :id", all_labels=all_labels, id=key_id)
+    tx.defer("UPDATE api_keys SET all_labels = :all_labels WHERE id = :id", all_labels=all_labels, id=key_id)
 
 
 def touch_last_used(tx: Tx, key_id: str, last_used_at: str) -> None:
-    tx.run("UPDATE api_keys SET last_used_at = :last_used_at WHERE id = :id", last_used_at=last_used_at, id=key_id)
+    tx.defer("UPDATE api_keys SET last_used_at = :last_used_at WHERE id = :id", last_used_at=last_used_at, id=key_id)
 
 
 def label_ids_for_key(tx: Tx, key_id: str) -> list[Row]:
     return tx.all("SELECT label_id FROM api_key_labels WHERE api_key_id = :key_id", key_id=key_id)
 
 
+def key_labels_for_owner(tx: Tx, user_id: str) -> list[Row]:
+    return tx.all(
+        """SELECT api_key_labels.* FROM api_key_labels
+           JOIN api_keys ON api_keys.id = api_key_labels.api_key_id
+           JOIN boards ON boards.id = api_keys.board_id WHERE boards.owner_id = :user_id""",
+        user_id=user_id,
+    )
+
+
 def delete_key_labels(tx: Tx, key_id: str) -> None:
-    tx.run("DELETE FROM api_key_labels WHERE api_key_id = :key_id", key_id=key_id)
+    tx.defer("DELETE FROM api_key_labels WHERE api_key_id = :key_id", key_id=key_id)
 
 
 def insert_key_label(tx: Tx, key_id: str, label_id: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO api_key_labels (api_key_id, label_id) VALUES (:key_id, :label_id)",
         key_id=key_id,
         label_id=label_id,
@@ -163,7 +172,7 @@ def board_auto_pull(tx: Tx, board_id: str) -> Row | None:
 
 
 def upsert_comment_cursor(tx: Tx, key_id: str, card_id: str, comment_id: str) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO read_cursors (api_key_id, card_id, last_comment_id) VALUES (:key_id, :card_id, :comment_id)
            ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE SET last_comment_id = :comment_id""",
         key_id=key_id,
@@ -173,7 +182,7 @@ def upsert_comment_cursor(tx: Tx, key_id: str, card_id: str, comment_id: str) ->
 
 
 def upsert_plan_cursor(tx: Tx, key_id: str, version: int) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO read_cursors (api_key_id, card_id, last_plan_version) VALUES (:key_id, NULL, :version)
            ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE
            SET last_plan_version = max(last_plan_version, :version)""",
@@ -183,7 +192,7 @@ def upsert_plan_cursor(tx: Tx, key_id: str, version: int) -> None:
 
 
 def upsert_rule_set_cursor(tx: Tx, key_id: str, version: int) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO read_cursors (api_key_id, card_id, last_rule_set_version) VALUES (:key_id, NULL, :version)
            ON CONFLICT (api_key_id, ifnull(card_id, '')) DO UPDATE
            SET last_rule_set_version = max(last_rule_set_version, :version)""",

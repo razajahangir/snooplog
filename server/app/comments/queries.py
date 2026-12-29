@@ -4,7 +4,8 @@ from app.db import Row, Tx
 
 
 def comments_for_card(tx: Tx, card_id: str) -> list[Row]:
-    return tx.all(
+    return tx.all_in_pages(
+        200,
         "SELECT * FROM comments WHERE card_id = :card_id ORDER BY created_at, id",
         card_id=card_id,
     )
@@ -20,7 +21,8 @@ def recent_comments_for_card(tx: Tx, card_id: str, count: int) -> list[Row]:
 
 
 def comments_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all(
+    return tx.all_in_pages(
+        200,
         """SELECT comments.* FROM comments JOIN cards ON cards.id = comments.card_id
            WHERE cards.board_id = :board_id ORDER BY comments.created_at, comments.id""",
         board_id=board_id,
@@ -37,7 +39,7 @@ def insert_comment(
     reason: str | None,
     created_at: str,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO comments (id, card_id, actor_id, body, kind, reason, created_at)
            VALUES (:id, :card_id, :actor_id, :body, :kind, :reason, :created_at)""",
         id=comment_id,
@@ -51,7 +53,7 @@ def insert_comment(
 
 
 def mark_resolved(tx: Tx, comment_id: str, resolved_at: str, actor_id: str) -> None:
-    tx.run(
+    tx.defer(
         "UPDATE comments SET resolved_at = :resolved_at, resolved_by = :actor_id WHERE id = :id",
         resolved_at=resolved_at,
         actor_id=actor_id,

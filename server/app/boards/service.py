@@ -51,11 +51,14 @@ def get_board(tx: Tx, board_id: str, user_id: str) -> Board:
     row = queries.board_for_owner(tx, board_id, user_id)
     if row is None:
         raise BoardNotFound()
-    return _to_board(tx, row)
+    return _to_board(row, queries.labels_for_board(tx, row["id"]))
 
 
 def list_boards(tx: Tx, user_id: str) -> list[Board]:
-    return [_to_board(tx, row) for row in queries.boards_for_owner(tx, user_id)]
+    labels: dict[str, list[Row]] = {}
+    for label in queries.labels_for_owner(tx, user_id):
+        labels.setdefault(label["board_id"], []).append(label)
+    return [_to_board(row, labels.get(row["id"], [])) for row in queries.boards_for_owner(tx, user_id)]
 
 
 def create_board(tx: Tx, user_id: str, actor_id: str, name: str, background: str) -> Board:
@@ -182,8 +185,7 @@ def board_is_archived(tx: Tx, board_id: str) -> bool:
     return row is not None and row["archived_at"] is not None
 
 
-def _to_board(tx: Tx, row: Row) -> Board:
-    labels = queries.labels_for_board(tx, row["id"])
+def _to_board(row: Row, labels: list[Row]) -> Board:
     return Board(
         id=row["id"], name=row["name"], key_prefix=row["key_prefix"], background=row["background"],
         theme_id=row["theme_id"], background_image=row["background_image"],

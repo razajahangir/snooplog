@@ -57,7 +57,7 @@ def get_key(tx: Tx, key_id: str) -> ApiKey:
     row = queries.key_by_id(tx, key_id)
     if row is None:
         raise KeyNotFound()
-    return _to_key(tx, row)
+    return _to_key(row, queries.label_ids_for_key(tx, row["id"]))
 
 
 def get_owned_key(tx: Tx, key_id: str, user_id: str) -> ApiKey:
@@ -69,7 +69,10 @@ def get_owned_key(tx: Tx, key_id: str, user_id: str) -> ApiKey:
 
 
 def list_keys(tx: Tx, user_id: str) -> list[ApiKey]:
-    return [_to_key(tx, row) for row in queries.keys_for_owner(tx, user_id)]
+    labels: dict[str, list[Row]] = {}
+    for label in queries.key_labels_for_owner(tx, user_id):
+        labels.setdefault(label["api_key_id"], []).append(label)
+    return [_to_key(row, labels.get(row["id"], [])) for row in queries.keys_for_owner(tx, user_id)]
 
 
 def revoke_key(tx: Tx, key: ApiKey, actor_id: str) -> ApiKey:
@@ -108,7 +111,7 @@ def find_active_key(tx: Tx, raw: str) -> ApiKey:
         raise UnknownKey()
     if row["revoked_at"] is not None:
         raise RevokedKey()
-    return _to_key(tx, row)
+    return _to_key(row, queries.label_ids_for_key(tx, row["id"]))
 
 
 def notifications_for(tx: Tx, key: ApiKey) -> tuple[AgentNotifications | None, AgentChanges | None]:
@@ -198,8 +201,7 @@ def _rule_set_version_seen(tx: Tx, key_id: str) -> int:
     return int(row["version"]) if row and row["version"] is not None else 0
 
 
-def _to_key(tx: Tx, row: Row) -> ApiKey:
-    label_rows = queries.label_ids_for_key(tx, row["id"])
+def _to_key(row: Row, label_rows: list[Row]) -> ApiKey:
     return ApiKey(
         id=row["id"], board_id=row["board_id"], actor_id=row["actor_id"], name=row["name"], last4=row["last4"],
         all_labels=bool(row["all_labels"]), label_ids=[label_row["label_id"] for label_row in label_rows],

@@ -27,7 +27,6 @@ def _load_dotenv(path: Path = _ENV_FILE) -> None:
 class Settings:
     database_url: str  # "file:snooplog.db" for local SQLite, "libsql://..." for Turso
     database_auth_token: str
-    replica_path: str  # local copy of the Turso database (only used for libsql:// urls)
     secret_key: str  # signs the session cookie and the login state
     google_client_id: str
     google_client_secret: str
@@ -50,7 +49,6 @@ def load_settings() -> Settings:
     return Settings(
         database_url=os.environ.get("DATABASE_URL", "file:snooplog.db"),
         database_auth_token=os.environ.get("DATABASE_AUTH_TOKEN", ""),
-        replica_path=os.environ.get("REPLICA_PATH", "turso-replica.db"),
         secret_key=secret_key,
         google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
         google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),

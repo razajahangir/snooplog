@@ -1,5 +1,7 @@
 """Dependencies between cards on the same board. Loops are refused."""
 
+import json
+
 from app.cards import dependency_queries
 from app.cards.errors import CrossBoardDependency, DependencyCycle, SelfDependency
 from app.cards.models import Dependency
@@ -43,6 +45,15 @@ def is_blocked(tx: Tx, card_id: str) -> bool:
     from app.cards import queries
 
     return queries.unfinished_dependencies(tx, card_id) is not None
+
+
+def blocked_ids(tx: Tx, card_ids: list[str]) -> set[str]:
+    """The cards among these that wait on a card that is not Done, in one query."""
+    from app.cards import queries
+
+    if not card_ids:
+        return set()
+    return {row["card_id"] for row in queries.blocked_card_ids(tx, json.dumps(card_ids))}
 
 
 def waits_on(tx: Tx, board_id: str, start: str, target: str) -> bool:

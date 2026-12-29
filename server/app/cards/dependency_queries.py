@@ -23,7 +23,7 @@ def dependency_exists(tx: Tx, card_id: str, depends_on_id: str) -> Row | None:
 
 
 def insert_dependency(tx: Tx, card_id: str, depends_on_id: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO card_dependencies (card_id, depends_on_card_id) VALUES (:card_id, :depends_on_id)",
         card_id=card_id,
         depends_on_id=depends_on_id,

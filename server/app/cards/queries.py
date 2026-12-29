@@ -21,20 +21,22 @@ def board_owned_by(tx: Tx, board_id: str, user_id: str) -> Row | None:
 
 
 def cards_for_board(tx: Tx, board_id: str) -> list[Row]:
-    return tx.all("SELECT * FROM cards WHERE board_id = :board_id ORDER BY status, position", board_id=board_id)
-
-
-def card_count(tx: Tx, board_id: str) -> int:
-    row = tx.one("SELECT COUNT(*) AS count FROM cards WHERE board_id = :board_id", board_id=board_id)
-    return int(row["count"]) if row else 0
+    return tx.all_in_pages(
+        200, "SELECT * FROM cards WHERE board_id = :board_id ORDER BY status, position, id", board_id=board_id
+    )
 
 
 def board_counter(tx: Tx, board_id: str) -> Row | None:
-    return tx.one("SELECT key_prefix, next_card_number FROM boards WHERE id = :board_id", board_id=board_id)
+    return tx.one(
+        """SELECT key_prefix, next_card_number,
+                  (SELECT COUNT(*) FROM cards WHERE cards.board_id = boards.id) AS card_count
+           FROM boards WHERE id = :board_id""",
+        board_id=board_id,
+    )
 
 
 def bump_card_number(tx: Tx, board_id: str) -> None:
-    tx.run("UPDATE boards SET next_card_number = next_card_number + 1 WHERE id = :board_id", board_id=board_id)
+    tx.defer("UPDATE boards SET next_card_number = next_card_number + 1 WHERE id = :board_id", board_id=board_id)
 
 
 def insert_card(
@@ -52,7 +54,7 @@ def insert_card(
     position: float,
     created_at: str,
 ) -> None:
-    tx.run(
+    tx.defer(
         """INSERT INTO cards (id, board_id, key, status, title, description, module_id, branch,
                               plan_section_id, idempotency_key, position, created_at)
            VALUES (:id, :board_id, :key, :status, :title, :description, :module_id, :branch,
@@ -77,11 +79,11 @@ def actor_kind(tx: Tx, actor_id: str) -> Row | None:
 
 
 def update_card_column(tx: Tx, card_id: str, field: str, value: object) -> None:
-    tx.run(f"UPDATE cards SET {field} = :value WHERE id = :id", value=value, id=card_id)  # allowlisted
+    tx.defer(f"UPDATE cards SET {field} = :value WHERE id = :id", value=value, id=card_id)  # allowlisted
 
 
 def set_status_and_position(tx: Tx, card_id: str, status: str, position: float) -> None:
-    tx.run(
+    tx.defer(
         "UPDATE cards SET status = :status, position = :position WHERE id = :id",
         status=status,
         position=position,
@@ -90,7 +92,7 @@ def set_status_and_position(tx: Tx, card_id: str, status: str, position: float) 
 
 
 def clear_claim(tx: Tx, card_id: str) -> None:
-    tx.run("UPDATE cards SET claimed_by = NULL, claimed_at = NULL WHERE id = :id", id=card_id)
+    tx.defer("UPDATE cards SET claimed_by = NULL, claimed_at = NULL WHERE id = :id", id=card_id)
 
 
 def try_claim(tx: Tx, card_id: str, actor_id: str, claimed_at: str) -> int:
@@ -112,7 +114,7 @@ def agent_holds_key_on_card_board(tx: Tx, card_id: str, actor_id: str) -> Row | 
 
 
 def delete_card_row(tx: Tx, card_id: str) -> None:
-    tx.run("DELETE FROM cards WHERE id = :id", id=card_id)
+    tx.defer("DELETE FROM cards WHERE id = :id", id=card_id)
 
 
 def card_by_idempotency(tx: Tx, board_id: str, idempotency_key: str) -> Row | None:
@@ -157,6 +159,16 @@ def unfinished_dependencies(tx: Tx, card_id: str) -> Row | None:
            JOIN cards ON cards.id = card_dependencies.depends_on_card_id
            WHERE card_dependencies.card_id = :card_id AND cards.status <> 'done' LIMIT 1""",
         card_id=card_id,
+    )
+
+
+def blocked_card_ids(tx: Tx, card_ids_json: str) -> list[Row]:
+    """Which of these cards wait on a card that is not Done."""
+    return tx.all(
+        """SELECT DISTINCT card_dependencies.card_id FROM card_dependencies
+           JOIN cards ON cards.id = card_dependencies.depends_on_card_id
+           WHERE card_dependencies.card_id IN (SELECT value FROM json_each(:ids)) AND cards.status <> 'done'""",
+        ids=card_ids_json,
     )
 
 
@@ -207,20 +219,13 @@ def module_on_board(tx: Tx, module_id: str, board_id: str) -> Row | None:
     )
 
 
-def label_on_board(tx: Tx, label_id: str, board_id: str) -> Row | None:
-    return tx.one(
-        "SELECT 1 AS present FROM labels WHERE id = :label_id AND board_id = :board_id",
-        label_id=label_id,
-        board_id=board_id,
-    )
-
 
 def delete_card_labels(tx: Tx, card_id: str) -> None:
-    tx.run("DELETE FROM card_labels WHERE card_id = :card_id", card_id=card_id)
+    tx.defer("DELETE FROM card_labels WHERE card_id = :card_id", card_id=card_id)
 
 
 def insert_card_label(tx: Tx, card_id: str, label_id: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO card_labels (card_id, label_id) VALUES (:card_id, :label_id)",
         card_id=card_id,
         label_id=label_id,
@@ -232,11 +237,11 @@ def link_ids(tx: Tx, card_id: str) -> list[Row]:
 
 
 def delete_links(tx: Tx, card_id: str) -> None:
-    tx.run("DELETE FROM card_links WHERE card_id = :card_id", card_id=card_id)
+    tx.defer("DELETE FROM card_links WHERE card_id = :card_id", card_id=card_id)
 
 
 def insert_link(tx: Tx, link_id: str, card_id: str, label: str, url: str) -> None:
-    tx.run(
+    tx.defer(
         "INSERT INTO card_links (id, card_id, label, url) VALUES (:id, :card_id, :label, :url)",
         id=link_id,
         card_id=card_id,
