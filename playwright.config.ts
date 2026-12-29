@@ -28,6 +28,6 @@ export default defineConfig({
         SENTRY_DSN: '',
       },
     },
-    { command: 'npx vite --port 15173 --strictPort', url: WEB, env: { API_URL: API } },
+    { command: 'npx vite --port 15173 --strictPort', url: WEB, env: { API_URL: API, VITE_SENTRY_DSN: '' } },
   ],
 })
