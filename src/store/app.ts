@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { createReloadSchedule } from '../lib/reloadSchedule'
 import { addComment, resolveComment } from '../services/comments'
 import { subscribeEvents } from '../services/events'
 import { archiveBoard as archiveBoardRequest, createBoard, deleteBoard as deleteBoardRequest, updateBoard } from '../services/boards'
@@ -82,7 +83,6 @@ export type AppState = {
 }
 
 const swapById = <T extends { id: string }>(list: T[], item: T) => list.map((x) => (x.id === item.id ? item : x))
-const refreshTimers = new Map<string, ReturnType<typeof setTimeout>>()
 /** The one live stream, for the board being viewed. Browsers allow ~6 connections per host, so one per board would starve the app. */
 let stream: { boardId: string; close: () => void } | null = null
 
@@ -91,13 +91,8 @@ export const useApp = create<AppState>((set, get) => {
     set(await loadBoard(boardId, get()))
   }
 
-  const refreshBoard = (boardId: string) => {
-    clearTimeout(refreshTimers.get(boardId))
-    refreshTimers.set(
-      boardId,
-      setTimeout(() => void reloadBoard(boardId).catch(() => {}), 120),
-    )
-  }
+  const reloads = createReloadSchedule((boardId) => void reloadBoard(boardId).catch(() => {}))
+  const refreshBoard = reloads.soon
 
   const showSignIn = () => {
     get().watchBoard(null)
@@ -154,7 +149,7 @@ export const useApp = create<AppState>((set, get) => {
       // Anything another tab or an agent does shows up here without a reload.
       const close = subscribeEvents(boardId, (e) => {
         if (!get().events.some((x) => x.id === e.id)) set({ events: [e, ...get().events] })
-        refreshBoard(boardId)
+        reloads.afterLiveEvent(boardId)
       })
       stream = { boardId, close }
       refreshBoard(boardId)
