@@ -7,6 +7,7 @@ from app.health.models import Health
 router = APIRouter(prefix="/api", tags=["health"])
 
 
+@router.head("/health")  # what many uptime monitors send
 @router.get("/health")
 async def health(request: Request, response: Response) -> Health:
     """200 when the database answers, 503 when it does not."""

@@ -20,6 +20,19 @@ async def test_healthy_without_signing_in(anonymous: httpx.AsyncClient) -> None:
     assert response.json() == {"status": "ok", "database": "ok", "commit": "unknown"}
 
 
+async def test_answers_the_head_requests_of_uptime_monitors(
+    anonymous: httpx.AsyncClient, db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (await anonymous.head("/api/health")).status_code == 200
+
+    def broken() -> None:
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(db, "read_transaction", broken)
+    monkeypatch.setattr("app.health.service.CACHE_SECONDS", 0)
+    assert (await anonymous.head("/api/health")).status_code == 503
+
+
 async def test_a_broken_database_answers_503_and_is_not_asked_again_at_once(
     anonymous: httpx.AsyncClient, db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
